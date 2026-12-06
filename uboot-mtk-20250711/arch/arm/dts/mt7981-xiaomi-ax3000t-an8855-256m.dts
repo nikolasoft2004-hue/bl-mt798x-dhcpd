@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: GPL-2.0
+
+/dts-v1/;
+#include "mt7981-xiaomi-ax3000t.dts"
+
+/ {
+	model = "mt7981-xiaomi-ax3000t-an8855-256m";
+
+	mtd-layout {
+		layout@0 {
+			/* Match the OpenWrt 25.12.6 256 MiB NAND partition map. */
+			mtdparts = "nmbm0:1024k(bl2),256k(Nvram),256k(Bdata),2048k(factory),2048k(fip),256k(crash),256k(crash_log),34816k(ubi_kernel),210944k(ubi),256k(KF)";
+		};
+	};
+};
+
+&eth {
+	mediatek,switch = "an8855";
+};
