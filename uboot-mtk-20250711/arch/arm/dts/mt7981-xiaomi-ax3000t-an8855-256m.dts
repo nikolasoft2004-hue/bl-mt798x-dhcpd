@@ -8,8 +8,8 @@
 
 	mtd-layout {
 		layout@0 {
-			/* Match the OpenWrt 25.12.6 256 MiB NAND partition map. */
-			mtdparts = "nmbm0:1024k(bl2),256k(Nvram),256k(Bdata),2048k(factory),2048k(fip),256k(crash),256k(crash_log),34816k(ubi_kernel),210944k(ubi),256k(KF)";
+			/* 240 MiB NMBM logical space: 40 MiB fixed + 200 MiB UBI. */
+			mtdparts = "nmbm0:1024k(bl2),256k(Nvram),256k(Bdata),2048k(factory),2048k(fip),256k(crash),256k(crash_log),34816k(ubi_kernel),204800k(ubi)";
 		};
 	};
 };
