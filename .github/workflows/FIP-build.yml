@@ -524,6 +524,12 @@ jobs:
         fi
 
         MODEL_INPUT="$CONFIG_MODEL"
+        # Accept both the short board name and the full SOC-prefixed name
+        # emitted by "make board-configs" (for example mt7981_board-name).
+        if [[ "$MODEL_INPUT" =~ ^mt798[0-9]+_(.+)$ ]]; then
+          MODEL_INPUT="${BASH_REMATCH[1]}"
+          echo "Normalized SOC-prefixed model selector to: $MODEL_INPUT"
+        fi
         case "$CONFIG_MODEL" in
           all)
             MODEL_INPUT="all"
@@ -650,7 +656,14 @@ jobs:
         for version in "${SUPPORTED_VERSIONS[@]}"; do
           rm -rf "temp_output_${version}"
         done
-        
+
+        # Do not report a successful workflow when the selected board was skipped
+        # or every build failed and no firmware was produced.
+        if [ -z "$(find output -type f -print -quit)" ]; then
+          echo "Error: no FIP output was generated for MODEL=$CONFIG_MODEL, VERSION=$FIP_VERSION_INPUT" >&2
+          exit 1
+        fi
+
         echo "FILE_DATE=$(date +"%Y.%m.%d-%H%M")" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
