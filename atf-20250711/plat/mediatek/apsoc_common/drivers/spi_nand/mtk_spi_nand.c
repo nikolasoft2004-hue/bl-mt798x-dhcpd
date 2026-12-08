@@ -68,7 +68,7 @@ static const struct spi_nand_info spi_nand_flash[] = {
 		SPI_NAND_MEMORG_1G_2K_64, true, false),
 	SPI_NAND_INFO("W25N02KV",
 		SPI_NAND_ID(true, 3, 0xef, 0xaa, 0x22, 0x00),
-		SPI_NAND_MEMORG_2G_2K_64, true, false),
+		SPI_NAND_MEMORG_2G_2K_128, true, false),
 	SPI_NAND_INFO("MX35LF1GE4AB",
 		SPI_NAND_ID(true, 2, 0xc2, 0x12, 0x00, 0x00),
 		SPI_NAND_MEMORG_1G_2K_64, true, true)
