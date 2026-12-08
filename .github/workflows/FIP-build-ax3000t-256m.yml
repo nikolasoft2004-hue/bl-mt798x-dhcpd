@@ -1,0 +1,212 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+# Dedicated FIP build for Xiaomi Mi Router AX3000T AN8855, 256 MiB NAND.
+# The workflow is intentionally pinned to the board-support branch.
+#
+name: FIP Build - Xiaomi AX3000T AN8855 256M
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Also publish the generated files as a GitHub Release"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  SOURCE_REPOSITORY: https://github.com/nikolasoft2004-hue/bl-mt798x-dhcpd
+  SOURCE_BRANCH: add-xiaomi-ax3000t-an8855-256m
+  BOARD_NAME: xiaomi_ax3000t-an8855-256m
+  BOARD_CONFIG: mt7981_xiaomi_ax3000t-an8855-256m
+  FIP_VERSION: SP1
+  VARIANT: default
+  TZ: UTC
+
+jobs:
+  build:
+    name: Build AX3000T AN8855 256M FIP
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout board-support branch
+        uses: actions/checkout@v4
+        with:
+          ref: add-xiaomi-ax3000t-an8855-256m
+          path: source
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y $(cat source/depends/ubuntu-22.04) rename tar
+
+      - name: Validate AX3000T 256M build inputs
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          ATF_CONFIG="atf-20240117-bacca82a8/configs/${BOARD_CONFIG}_defconfig"
+          UBOOT_CONFIG="uboot-mtk-20250711/configs/${BOARD_CONFIG}_defconfig"
+          UBOOT_DTS="uboot-mtk-20250711/arch/arm/dts/mt7981-xiaomi-ax3000t-an8855-256m.dts"
+
+          for file in "$ATF_CONFIG" "$UBOOT_CONFIG" "$UBOOT_DTS"; do
+            if [ ! -s "$file" ]; then
+              echo "::error::Required AX3000T 256M source file is missing: $file"
+              exit 1
+            fi
+          done
+
+          grep -qx 'NMBM_MAX_RATIO=1' "$ATF_CONFIG"
+          grep -qx 'NMBM_MAX_RESERVED_BLOCKS=64' "$ATF_CONFIG"
+          grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_CONFIG"
+          grep -q 'CONFIG_DEFAULT_DEVICE_TREE="mt7981-xiaomi-ax3000t-an8855-256m"' "$UBOOT_CONFIG"
+          grep -q 'CONFIG_ENABLE_NAND_NMBM=y' "$UBOOT_CONFIG"
+          grep -q 'CONFIG_MTD_UBI_BEB_LIMIT=23' "$UBOOT_CONFIG"
+          grep -q 'CONFIG_MTDIDS_DEFAULT="nmbm0=nmbm0"' "$UBOOT_CONFIG"
+          grep -q 'CONFIG_MTDPARTS_DEFAULT="nmbm0:' "$UBOOT_CONFIG"
+
+          BOARD_LIST="$(make -s board-configs VERSION="$FIP_VERSION")"
+          if ! grep -Fxq "mt7981_${BOARD_NAME}" <<< "$BOARD_LIST"; then
+            echo "::error::The selected board is not in the ATF/U-Boot config intersection for FIP version $FIP_VERSION."
+            echo "$BOARD_LIST"
+            exit 1
+          fi
+
+      - name: Generate dedicated FIP .config
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          touch uboot-mtk-20250711/.config
+          make defconfig 2>&1 || true
+          touch .config
+
+          config_apply() {
+            local key="$1" value="$2"
+            if [ "$value" = "y" ]; then
+              sed -i "s|^# $key is not set$|$key=y|" .config
+              if ! grep -q "^$key=" .config; then echo "$key=y" >> .config; fi
+            elif [ "$value" = "n" ]; then
+              sed -i "s|^$key=y$|# $key is not set|" .config
+            else
+              sed -i "s|^$key=.*|$key=$value|" .config
+              if ! grep -q "^$key=" .config; then echo "$key=$value" >> .config; fi
+            fi
+          }
+
+          config_apply CONFIG_BUILD_FIP y
+          config_apply CONFIG_BUILD_ATF n
+          config_apply CONFIG_BUILD_GPT n
+          config_apply CONFIG_COPY_BL2 y
+
+          config_apply CONFIG_VERSION_2025 n
+          config_apply CONFIG_VERSION_SP1 y
+          config_apply CONFIG_VERSION_SP2 n
+
+          config_apply CONFIG_VARIANT_DEFAULT y
+          config_apply CONFIG_VARIANT_UBOOTMOD n
+          config_apply CONFIG_VARIANT_NONMBM n
+          config_apply CONFIG_VARIANT_OPENWRT n
+
+          config_apply CONFIG_FSTHEME_BOOTSTRAP y
+          config_apply CONFIG_FSTHEME_GL n
+          config_apply CONFIG_FSTHEME_MTK n
+
+          # Fixed single layout: MULTI_LAYOUT disabled, FIXED_MTDPARTS enabled.
+          config_apply CONFIG_MULTI_LAYOUT n
+          config_apply CONFIG_FIXED_MTDPARTS y
+
+          config_apply CONFIG_SIMG n
+          config_apply CONFIG_COMPRESS_FIP n
+          config_apply CONFIG_SILENT y
+          config_apply CONFIG_BUILD_LOG y
+
+          echo "===== Dedicated AX3000T 256M .config ====="
+          cat .config
+
+      - name: Build FIP and BL2
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          echo "Building BOARD=$BOARD_NAME VERSION=$FIP_VERSION VARIANT=$VARIANT"
+          echo "MULTI_LAYOUT=0 FIXED_MTDPARTS=1 COPY_BL2=1"
+
+          make \
+            BOARD="$BOARD_NAME" \
+            VERSION="$FIP_VERSION" \
+            VARIANT="$VARIANT" \
+            FSTHEME=bootstrap \
+            MULTI_LAYOUT=0 \
+            FIXED_MTDPARTS=1 \
+            COPY_BL2=1 \
+            BUILD_LOG=y \
+            build 2>&1 | tee ax3000t-fip-build.log
+
+          if [ ! -d output ] || ! find output -maxdepth 1 -type f -print -quit | grep -q .; then
+            echo "::error::Build completed without producing files in source/output."
+            exit 1
+          fi
+          echo "===== Generated output files ====="
+          find output -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+
+      - name: Prepare traceable artifacts
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          cp -av output/. artifacts/
+          cp ax3000t-fip-build.log artifacts/
+          cp .config artifacts/fip-build.config
+          cp "atf-20240117-bacca82a8/configs/${BOARD_CONFIG}_defconfig" artifacts/atf-board-defconfig
+          cp "uboot-mtk-20250711/configs/${BOARD_CONFIG}_defconfig" artifacts/uboot-board-defconfig
+          cp "uboot-mtk-20250711/arch/arm/dts/mt7981-xiaomi-ax3000t-an8855-256m.dts" artifacts/board.dts
+
+          {
+            echo "Board: Xiaomi Mi Router AX3000T AN8855 256M NAND"
+            echo "Board config: $BOARD_CONFIG"
+            echo "Source repository: $SOURCE_REPOSITORY"
+            echo "Source branch: $SOURCE_BRANCH"
+            echo "Source commit: $GITHUB_SHA"
+            echo "FIP/ATF version: $FIP_VERSION"
+            echo "Variant: $VARIANT"
+            echo "MULTI_LAYOUT: disabled"
+            echo "FIXED_MTDPARTS: enabled"
+            echo "BL2 copy: enabled"
+            echo "ATF NMBM_MAX_RATIO: 1"
+            echo "ATF NMBM_MAX_RESERVED_BLOCKS: 64"
+            echo "ATF ARMPLL: 1600 MHz"
+            echo "U-Boot MTD UBI BEB limit: 23"
+          } > artifacts/BUILD-INFO.txt
+          (cd artifacts && sha256sum * > SHA256SUMS)
+
+      - name: Upload Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AX3000T-AN8855-256M-FIP-SP1-run-${{ github.run_number }}
+          path: source/artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: inputs.publish_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ax3000t-256m-fip-sp1-${{ github.run_id }}
+          name: AX3000T AN8855 256M FIP SP1 - run ${{ github.run_number }}
+          body: |
+            Dedicated FIP/BL2 build for Xiaomi Mi Router AX3000T AN8855 with 256 MiB NAND.
+            Source branch: add-xiaomi-ax3000t-an8855-256m
+            Source commit: ${{ github.sha }}
+            FIP/ATF version: SP1
+            Variant: default
+            Layout: MULTI_LAYOUT=0, FIXED_MTDPARTS=1
+
+            Review BUILD-INFO.txt, build log, configuration snapshots, and SHA256SUMS before flashing.
+          files: source/artifacts/*
