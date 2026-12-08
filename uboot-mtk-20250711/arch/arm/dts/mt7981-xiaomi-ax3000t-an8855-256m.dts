@@ -15,6 +15,10 @@
 	};
 
 	mtd-layout {
+		/* This 256 MiB NAND board uses one fixed partition map only. */
+		/delete-node/ layout@1;
+		/delete-node/ layout@2;
+
 		layout@0 {
 			/*
 			 * Override the inherited AX3000T bootargs only for the
