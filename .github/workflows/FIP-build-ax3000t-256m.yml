@@ -22,7 +22,7 @@ env:
   SOURCE_BRANCH: add-xiaomi-ax3000t-an8855-256m
   BOARD_NAME: xiaomi_ax3000t-an8855-256m
   BOARD_CONFIG: mt7981_xiaomi_ax3000t-an8855-256m
-  FIP_VERSION: SP1
+  FIP_VERSION: 2025
   VARIANT: default
   TZ: UTC
 
