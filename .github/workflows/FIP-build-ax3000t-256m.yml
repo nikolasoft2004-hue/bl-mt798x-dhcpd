@@ -173,7 +173,8 @@ jobs:
             echo "Board config: $BOARD_CONFIG"
             echo "Source repository: $SOURCE_REPOSITORY"
             echo "Source branch: $SOURCE_BRANCH"
-            echo "Source commit: $GITHUB_SHA"
+            SOURCE_SHA="$(git rev-parse HEAD)"
+            echo "Source commit: $SOURCE_SHA"
             echo "FIP/ATF version: $FIP_VERSION"
             echo "Variant: $VARIANT"
             echo "MULTI_LAYOUT: disabled"
@@ -203,7 +204,7 @@ jobs:
           body: |
             Dedicated FIP/BL2 build for Xiaomi Mi Router AX3000T AN8855 with 256 MiB NAND.
             Source branch: add-xiaomi-ax3000t-an8855-256m
-            Source commit: ${{ github.sha }}
+            Source commit: see BUILD-INFO.txt for the exact checked-out source commit
             FIP/ATF version: SP1
             Variant: default
             Layout: MULTI_LAYOUT=0, FIXED_MTDPARTS=1
