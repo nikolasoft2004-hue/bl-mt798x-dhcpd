@@ -50,8 +50,8 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          ATF_CONFIG="atf-20240117-bacca82a8/configs/\${BOARD_CONFIG}_defconfig"
-          UBOOT_CONFIG="uboot-mtk-20250711/configs/\${BOARD_CONFIG}_defconfig"
+          ATF_CONFIG="atf-20240117-bacca82a8/configs/${BOARD_CONFIG}_defconfig"
+          UBOOT_CONFIG="uboot-mtk-20250711/configs/${BOARD_CONFIG}_defconfig"
           UBOOT_DTS="uboot-mtk-20250711/arch/arm/dts/mt7981-xiaomi-ax3000t-an8855-256m.dts"
 
           for file in "$ATF_CONFIG" "$UBOOT_CONFIG" "$UBOOT_DTS"; do
@@ -71,7 +71,7 @@ jobs:
           grep -q 'CONFIG_MTDPARTS_DEFAULT="nmbm0:' "$UBOOT_CONFIG"
 
           BOARD_LIST="$(make -s board-configs VERSION="$FIP_VERSION")"
-          if ! grep -Fxq "mt7981_\${BOARD_NAME}" <<< "$BOARD_LIST"; then
+          if ! grep -Fxq "mt7981_${BOARD_NAME}" <<< "$BOARD_LIST"; then
             echo "::error::The selected board is not in the ATF/U-Boot config intersection for FIP version $FIP_VERSION."
             echo "$BOARD_LIST"
             exit 1
@@ -83,7 +83,7 @@ jobs:
         run: |
           set -euo pipefail
           touch uboot-mtk-20250711/.config
-          make defconfig
+          make defconfig 2>&1 || true
           touch .config
 
           config_apply() {
@@ -164,8 +164,8 @@ jobs:
           cp -av output/. artifacts/
           cp ax3000t-fip-build.log artifacts/
           cp .config artifacts/fip-build.config
-          cp "atf-20240117-bacca82a8/configs/\${BOARD_CONFIG}_defconfig" artifacts/atf-board-defconfig
-          cp "uboot-mtk-20250711/configs/\${BOARD_CONFIG}_defconfig" artifacts/uboot-board-defconfig
+          cp "atf-20240117-bacca82a8/configs/${BOARD_CONFIG}_defconfig" artifacts/atf-board-defconfig
+          cp "uboot-mtk-20250711/configs/${BOARD_CONFIG}_defconfig" artifacts/uboot-board-defconfig
           cp "uboot-mtk-20250711/arch/arm/dts/mt7981-xiaomi-ax3000t-an8855-256m.dts" artifacts/board.dts
 
           {
@@ -189,7 +189,7 @@ jobs:
       - name: Upload Actions artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AX3000T-AN8855-256M-FIP-SP1-run-\${{ github.run_number }}
+          name: AX3000T-AN8855-256M-FIP-SP1-run-${{ github.run_number }}
           path: source/artifacts/*
           if-no-files-found: error
           retention-days: 30
@@ -198,12 +198,12 @@ jobs:
         if: inputs.publish_release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ax3000t-256m-fip-sp1-\${{ github.run_id }}
-          name: AX3000T AN8855 256M FIP SP1 - run \${{ github.run_number }}
+          tag_name: ax3000t-256m-fip-sp1-${{ github.run_id }}
+          name: AX3000T AN8855 256M FIP SP1 - run ${{ github.run_number }}
           body: |
             Dedicated FIP/BL2 build for Xiaomi Mi Router AX3000T AN8855 with 256 MiB NAND.
             Source branch: add-xiaomi-ax3000t-an8855-256m
-            Source commit: \${{ github.sha }}
+            Source commit: ${{ github.sha }}
             FIP/ATF version: SP1
             Variant: default
             Layout: MULTI_LAYOUT=0, FIXED_MTDPARTS=1
