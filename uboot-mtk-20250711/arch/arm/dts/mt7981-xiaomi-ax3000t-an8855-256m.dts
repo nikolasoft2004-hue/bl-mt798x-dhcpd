@@ -8,6 +8,13 @@
 
 	mtd-layout {
 		layout@0 {
+			/*
+			 * Override the inherited AX3000T bootargs only for the
+			 * 256 MiB NAND variant. Explicit UBI attach sets
+			 * max_beb_per1024 to 23 for the "ubi" MTD partition.
+			 */
+			cmdline = "console=ttyS0,115200n1 loglevel=8 swiotlb=512 firmware=0 mtd=ubi ubi.mtd=ubi,0,23 uart_en=1";
+
 			/* 240 MiB NMBM logical space: 40 MiB fixed + 200 MiB UBI. */
 			mtdparts = "nmbm0:1024k(bl2),256k(Nvram),256k(Bdata),2048k(factory),2048k(fip),256k(crash),256k(crash_log),34816k(ubi_kernel),204800k(ubi)";
 		};
