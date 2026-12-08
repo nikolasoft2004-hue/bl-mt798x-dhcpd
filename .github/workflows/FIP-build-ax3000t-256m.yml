@@ -69,6 +69,8 @@ jobs:
           grep -q 'CONFIG_MTD_UBI_BEB_LIMIT=23' "$UBOOT_CONFIG"
           grep -q 'CONFIG_MTDIDS_DEFAULT="nmbm0=nmbm0"' "$UBOOT_CONFIG"
           grep -q 'CONFIG_MTDPARTS_DEFAULT="nmbm0:' "$UBOOT_CONFIG"
+          grep -Fq '/delete-node/ layout@1;' "$UBOOT_DTS"
+          grep -Fq '/delete-node/ layout@2;' "$UBOOT_DTS"
 
           BOARD_LIST="$(make -s board-configs VERSION="$FIP_VERSION")"
           if ! grep -Fxq "mt7981_${BOARD_NAME}" <<< "$BOARD_LIST"; then
