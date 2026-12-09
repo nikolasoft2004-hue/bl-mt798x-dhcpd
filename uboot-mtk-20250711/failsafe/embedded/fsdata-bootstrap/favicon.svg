@@ -1,5 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
-<style>@media (prefers-color-scheme: dark) { #logo { fill:#fff; } }</style>
-<g id="logo" fill="#333">
-<path d="M 61.00 18.00 L 86.00 19.00 L 94.00 14.00 L 97.00 14.00 L 124.00 30.00 L 128.00 24.00 L 133.00 20.00 L 98.00 0.00 L 90.00 1.00 Z"/><path d="M 158.00 25.00 L 135.00 25.00 L 102.00 80.00 L 99.00 76.00 L 86.00 25.00 L 33.00 25.00 L 54.00 106.00 L 54.00 113.00 L 42.00 166.00 L 90.00 166.00 L 101.00 113.00 Z"/><path d="M 159.00 35.00 L 152.00 46.00 L 163.00 52.00 L 167.00 57.00 L 167.00 134.00 L 162.00 140.00 L 97.00 177.00 L 94.00 177.00 L 87.00 173.00 L 61.00 173.00 L 90.00 190.00 L 98.00 191.00 L 103.00 189.00 L 174.00 148.00 L 180.00 140.00 L 180.00 51.00 L 176.00 45.00 Z"/><path d="M 29.00 37.00 L 15.00 45.00 L 11.00 51.00 L 11.00 140.00 L 17.00 148.00 L 37.00 159.00 L 40.00 146.00 L 24.00 136.00 L 24.00 56.00 L 32.00 50.00 Z"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192" role="img" aria-label="Nikola Soft">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#10264b"/><stop offset="1" stop-color="#071225"/></linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5ca7ff"/><stop offset="1" stop-color="#28d0ed"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="7" y="7" width="178" height="178" rx="43" fill="url(#bg)" stroke="#4c91ed" stroke-opacity=".48" stroke-width="3"/>
+  <path d="M47 139V53h21l56 57V53h21v86h-20L68 81v58z" fill="url(#mark)" filter="url(#glow)"/>
+  <path d="M47 153h98" stroke="#38c9ec" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+</svg>

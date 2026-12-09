@@ -2762,3 +2762,108 @@ html[data-theme="light"] .sidebar .nav-link.active {
     background: linear-gradient(100deg, rgba(40, 120, 240, .13), rgba(54, 197, 240, .05));
     box-shadow: inset 2px 0 0 #2878f0;
 }
+
+
+/* ── Nikola Soft visual identity ───────────────────────────────── */
+:root {
+    --ns-blue: #2878f0;
+    --ns-cyan: #35c8ef;
+    --ns-glow: rgba(40, 120, 240, .24);
+}
+
+html[data-theme="dark"] body {
+    background:
+        radial-gradient(900px 520px at 8% -12%, rgba(35, 112, 235, .19), transparent 62%),
+        radial-gradient(720px 460px at 96% 4%, rgba(30, 190, 225, .10), transparent 58%),
+        linear-gradient(145deg, #070d1d 0%, #09152a 48%, #07101f 100%);
+}
+
+html[data-theme="light"] body {
+    background:
+        radial-gradient(900px 520px at 8% -12%, rgba(35, 112, 235, .09), transparent 62%),
+        radial-gradient(720px 460px at 96% 4%, rgba(30, 190, 225, .06), transparent 58%),
+        var(--bg);
+}
+
+html[data-theme="dark"] .sidebar {
+    background:
+        radial-gradient(260px 220px at 50% 0%, rgba(40, 120, 240, .18), transparent 75%),
+        linear-gradient(180deg, rgba(12, 27, 53, .97), rgba(7, 15, 30, .98));
+    border-right-color: rgba(92, 155, 245, .20);
+    box-shadow: 12px 0 42px rgba(0, 0, 0, .18);
+}
+
+html[data-theme="light"] .sidebar {
+    background:
+        radial-gradient(260px 220px at 50% 0%, rgba(40, 120, 240, .08), transparent 75%),
+        linear-gradient(180deg, rgba(255,255,255,.96), rgba(242,247,255,.96));
+    border-right-color: rgba(40, 120, 240, .14);
+}
+
+html[data-theme="dark"] #m {
+    border: 1px solid rgba(100, 160, 245, .17);
+    box-shadow: 0 18px 56px rgba(0, 0, 0, .28), 0 0 38px rgba(32, 110, 230, .07);
+}
+
+html[data-theme="dark"] .card-head {
+    background:
+        radial-gradient(560px 220px at 50% 0%, rgba(40, 120, 240, .13), transparent 78%),
+        linear-gradient(180deg, rgba(17, 34, 64, .50), transparent);
+}
+
+html[data-theme="dark"] .button,
+html[data-theme="dark"] input[type="button"],
+html[data-theme="dark"] button.button {
+    background: linear-gradient(115deg, var(--primary), #087fbf);
+    border-color: rgba(115, 190, 255, .30);
+    box-shadow: 0 7px 20px rgba(20, 105, 220, .22), 0 1px 0 rgba(255,255,255,.16) inset;
+}
+
+html[data-theme="light"] .button,
+html[data-theme="light"] input[type="button"],
+html[data-theme="light"] button.button {
+    background: linear-gradient(115deg, var(--primary), #168fc9);
+    border-color: rgba(40, 120, 240, .22);
+    box-shadow: 0 6px 16px rgba(40, 120, 240, .16);
+}
+
+.sidebar-mascot {
+    position: relative;
+    flex: 0 0 112px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 112px;
+    margin: 3px 8px 0;
+    border-top: 1px solid var(--border);
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.sidebar-mascot::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 150px;
+    height: 100px;
+    bottom: -48px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(35, 145, 245, .22), transparent 72%);
+    filter: blur(7px);
+}
+
+.sidebar-mascot img {
+    display: block;
+    width: 104px;
+    height: 112px;
+    object-fit: contain;
+    filter: drop-shadow(0 7px 13px rgba(20, 105, 220, .20));
+    opacity: .98;
+}
+
+@media (max-height: 720px) {
+    .sidebar-mascot { flex-basis: 78px; min-height: 78px; }
+    .sidebar-mascot img { width: 76px; height: 82px; }
+}

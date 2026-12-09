@@ -762,6 +762,18 @@ function ensureSidebar() {
 
     sidebar.appendChild(navContainer);
 
+    // Nikola Soft mascot footer — decorative only; navigation remains unchanged.
+    const mascot = document.createElement("div");
+    mascot.className = "sidebar-mascot";
+    mascot.setAttribute("aria-hidden", "false");
+    const mascotImage = document.createElement("img");
+    mascotImage.src = "/mascot.svg";
+    mascotImage.alt = "Nikola Soft robot mascot";
+    mascotImage.width = 104;
+    mascotImage.height = 112;
+    mascot.appendChild(mascotImage);
+    sidebar.appendChild(mascot);
+
     applyI18n(sidebar);
 
     // Show the pages this firmware was built with (see applyNavVisibility())

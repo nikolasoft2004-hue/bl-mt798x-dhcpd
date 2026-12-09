@@ -81,6 +81,10 @@ obj-y += favicon.o
 FILE_favicon.o := .min/favicon.svg.gz
 FSPATH_favicon.o := favicon.svg
 
+obj-y += mascot.o
+FILE_mascot.o := .min/mascot.svg.gz
+FSPATH_mascot.o := mascot.svg
+
 obj-y += style.o
 FILE_style.o := .min/style.css.gz
 FSPATH_style.o := style.css
@@ -202,3 +206,11 @@ $(obj)/favicon.o: $(obj)/.min/favicon.svg.gz FORCE
 	$(call if_changed_dep,as_o_html)
 
 clean-files += .min/*
+
+# Embed the Nikola Soft robot mascot as a compressed SVG resource.
+$(obj)/.min/mascot.svg.gz: $(src)/mascot.svg $(WEBUI_FAILSAFE_GZIP_SCRIPT) FORCE
+	$(call cmd,force_checksrc)
+	$(call cmd,fsdata_gzembed)
+
+$(obj)/mascot.o: $(obj)/.min/mascot.svg.gz FORCE
+	$(call if_changed_dep,as_o_html)
