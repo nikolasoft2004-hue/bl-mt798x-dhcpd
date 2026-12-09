@@ -1,4 +1,4 @@
-name: Cudy WR3000U v1 256M FIP
+name: Cudy WR3000U v1 256M FIP (SP1)
 
 on:
   workflow_dispatch:
@@ -6,34 +6,103 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cudy-wr3000u-v1-fip-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
     steps:
       - name: Checkout source and submodules
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 1
 
-      - name: Install build dependencies
+      - name: Install repository build dependencies
+        shell: bash
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y \
-            gcc-aarch64-linux-gnu build-essential flex bison libssl-dev \
-            device-tree-compiler qemu-user-static nodejs npm
+          sudo apt-get install -y $(cat depends/ubuntu-22.04)
+
+      - name: Validate Cudy WR3000U v1 SP1 build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ATF_CFG="atf-20240117-bacca82a8/configs/mt7981_cudy_wr3000u-v1_defconfig"
+          UBOOT_CFG="uboot-mtk-20250711/configs/mt7981_cudy_wr3000u-v1_defconfig"
+          BOARD_DTS="uboot-mtk-20250711/arch/arm/dts/mt7981-cudy-wr3000u-v1.dts"
+
+          test -s "$ATF_CFG"
+          test -s "$UBOOT_CFG"
+          test -s "$BOARD_DTS"
+
+          grep -qx '_PLAT_MT7981=y' "$ATF_CFG"
+          grep -qx '_MT7981_BOARD_BGA=y' "$ATF_CFG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$ATF_CFG"
+          grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$ATF_CFG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$ATF_CFG"
+          grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$ATF_CFG"
+
+          grep -Fqx 'CONFIG_DEFAULT_DEVICE_TREE="mt7981-cudy-wr3000u-v1"' "$UBOOT_CFG"
+          grep -Fq 'CONFIG_MTDPARTS_DEFAULT="nmbm0:1024k(bl2),512k(u-boot-env),2048k(Factory),256k(bdinfo),2048k(fip),235520k(ubi)"' "$UBOOT_CFG"
+
+          grep -Fq 'reg = <0x40000000 0x20000000>;' "$BOARD_DTS"
+          grep -Fq 'mediatek,switch = "mt7531";' "$BOARD_DTS"
+          grep -Fq 'mediatek,nmbm;' "$BOARD_DTS"
+
+          echo "Validated target: Cudy WR3000U v1, MT7981B, 512 MiB DRAM, 256 MiB NAND"
+          echo "ATF: SP1 (2024); U-Boot: 2025"
+          echo "FIP base: 0x3c0000; FIP size: 0x200000"
+          echo "NAND partition map: BL2 / U-Boot ENV / Factory / BDINFO / FIP / UBI"
 
       - name: Build Cudy WR3000U v1 FIP
+        shell: bash
         run: |
           set -euo pipefail
           make BOARD=cudy_wr3000u-v1 VERSION=SP1 VARIANT=default \
             BUILD_FIP=y BUILD_ATF=n BUILD_GPT=n BUILD_LOG=y
-          echo "=== Build outputs ==="
-          find output -maxdepth 2 -type f -printf '%p %s bytes\n' | sort
 
-      - name: Upload FIP and BL2 artifacts
+      - name: Verify and package build outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FIP="$(find output -maxdepth 1 -type f -name 'fip-mt7981_cudy_wr3000u-v1_SP1*.bin' -size +0c -print -quit)"
+          test -n "$FIP" || { echo "Expected Cudy WR3000U v1 SP1 FIP was not produced" >&2; exit 1; }
+
+          mkdir -p artifacts
+          cp "$FIP" artifacts/
+          BL2="$(find output -maxdepth 1 -type f -name 'bl2-mt7981_cudy_wr3000u-v1_SP1*.img' -size +0c -print -quit)"
+          if [ -n "$BL2" ]; then cp "$BL2" artifacts/; fi
+          LOG="$(find output -maxdepth 1 -type f -name 'build-cudy_wr3000u-v1-SP1-default.log' -size +0c -print -quit)"
+          if [ -n "$LOG" ]; then cp "$LOG" artifacts/; fi
+
+          {
+            echo "Board: Cudy WR3000U v1"
+            echo "SoC: MediaTek MT7981B"
+            echo "DRAM: 512 MiB DDR3"
+            echo "NAND: 256 MiB SPI NAND"
+            echo "ATF: SP1 (2024)"
+            echo "U-Boot: 2025"
+            echo "CPU frequency: unchanged by this FIP workflow"
+            echo "FIP base: 0x3c0000"
+            echo "FIP size: 0x200000"
+            echo "Source branch: $GITHUB_REF_NAME"
+            echo "Source commit: $GITHUB_SHA"
+          } > artifacts/BUILD-INFO.txt
+
+          (cd artifacts && sha256sum * > SHA256SUMS.txt)
+          find artifacts -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
+
+      - name: Upload Cudy FIP artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Cudy-WR3000U-v1-256M-SP1-default
-          path: output/*
+          name: Cudy-WR3000U-v1-256M-FIP-SP1
+          path: artifacts/*
           if-no-files-found: error
           retention-days: 30
