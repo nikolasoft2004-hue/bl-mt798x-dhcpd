@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+# Dedicated BL2 build for Cudy WR3000U v1 / WBR3000UAX v1
+# MT7981B + DDR3 BGA, CPU ARMPLL target 1600 MHz.
+#
+name: BL2 Build - Cudy WR3000U v1 256M (CPU 1600)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ATF_VERSION:
+        description: 'Trusted Firmware-A version'
+        required: true
+        default: '2025'
+        type: choice
+        options:
+          - '2025'
+          - 'SP1'
+          - 'SP2'
+
+permissions:
+  contents: read
+
+env:
+  TZ: UTC
+  VERSION: ${{ inputs.ATF_VERSION }}
+  OC7981: '16'
+
+jobs:
+  build-cudy-bl2:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout selected repository branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -qq update
+          sudo apt-get -qq install git rename tar
+          sudo apt-get -qq install $(cat depends/ubuntu-22.04)
+          sudo timedatectl set-timezone "$TZ"
+
+      - name: Validate Cudy build profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f mt798x_atf/normal/mt7981-ddr3-bga.config
+          grep -qx '_PLAT_MT7981=y' mt798x_atf/normal/mt7981-ddr3-bga.config
+          grep -qx '_MT7981_BOARD_BGA=y' mt798x_atf/normal/mt7981-ddr3-bga.config
+          echo "Target: MT7981B / DDR3 BGA"
+          echo "CPU ARMPLL target: 1600 MHz"
+          echo "ATF version: $VERSION"
+          echo "Source branch: $GITHUB_REF_NAME"
+
+      - name: Build BL2 at CPU 1600 MHz
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./compile_atf.sh
+          VERSION="$VERSION" OC7981="$OC7981" ./compile_atf.sh normal/mt7981-ddr3-bga
+
+      - name: Verify generated BL2 configuration and image
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          ATF_DIR=""
+          case "$VERSION" in
+            2025) ATF_DIR="atf-20250711" ;;
+            SP1)  ATF_DIR="atf-20240117-bacca82a8" ;;
+            SP2)  ATF_DIR="atf-20260123" ;;
+            *) echo "Unsupported ATF version: $VERSION" >&2; exit 1 ;;
+          esac
+
+          CONFIG="$ATF_DIR/build/.config"
+          test -f "$CONFIG"
+          grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$CONFIG"
+          if grep -Eq '^MT7981_ARMPLL_FREQ_(1300|1400|1500|1700|1800)=y$' "$CONFIG"; then
+            echo "Unexpected competing MT7981 ARMPLL frequency option" >&2
+            exit 1
+          fi
+
+          mapfile -t IMAGES < <(find output_bl2 -maxdepth 1 -type f -name '*.img' -print)
+          if [ "${#IMAGES[@]}" -ne 1 ]; then
+            printf 'Expected exactly one BL2 image, found %s\n' "${#IMAGES[@]}" >&2
+            printf '%s\n' "${IMAGES[@]}" >&2
+            exit 1
+          fi
+
+          mkdir -p upload
+          cp "${IMAGES[0]}" upload/Cudy-WR3000U-WBR3000UAX-v1-256M-BL2-CPU1600.img
+          sha256sum upload/*.img | tee upload/SHA256SUMS.txt
+          {
+            echo "ATF_VERSION=$VERSION"
+            echo "SOURCE_BRANCH=$GITHUB_REF_NAME"
+            echo "CPU_ARMPLL_MHZ=1600"
+            echo "DRAM_PROFILE=MT7981 DDR3 BGA (unchanged)"
+            echo "TARGETS=Cudy WR3000U v1; WBR3000UAX v1"
+          } > upload/BUILD-INFO.txt
+          ls -lh upload
+
+      - name: Upload BL2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cudy-WR3000U-WBR3000UAX-v1-BL2-CPU1600-${{ inputs.ATF_VERSION }}
+          path: upload/*
+          if-no-files-found: error
+          retention-days: 30
