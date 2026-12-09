@@ -86,6 +86,11 @@ jobs:
 
           mkdir -p artifacts
           cp "$FIP" artifacts/
+          ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
+          test -s "$ATF_BUILT_CONFIG"
+          grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_BUILT_CONFIG"
+          cp "$ATF_BUILT_CONFIG" artifacts/ATF-build.config
+          grep -E '^(MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-check.txt
           BL2="$(find output -maxdepth 1 -type f -name 'bl2-mt7981_cudy_wr3000u-v1_SP1*.img' -size +0c -print -quit)"
           if [ -n "$BL2" ]; then cp "$BL2" artifacts/; fi
           LOG="$(find output -maxdepth 1 -type f -name 'build-cudy_wr3000u-v1-SP1-default.log' -size +0c -print -quit)"
@@ -98,7 +103,8 @@ jobs:
             echo "NAND: 256 MiB SPI NAND"
             echo "ATF: SP1 (2024)"
             echo "U-Boot: 2025"
-            echo "CPU frequency: unchanged by this FIP workflow"
+            echo "CPU ARMPLL target: 1600 MHz (verified generated ATF .config)"
+            echo "BL2: rebuilt with ATF SP1 (not byte-identical to standalone ATF 2025 BL2)"
             echo "FIP base: 0x3c0000"
             echo "FIP size: 0x200000"
             echo "Source branch: $GITHUB_REF_NAME"
