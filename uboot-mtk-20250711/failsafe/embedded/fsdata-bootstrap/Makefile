@@ -208,9 +208,5 @@ $(obj)/favicon.o: $(obj)/.min/favicon.svg.gz FORCE
 clean-files += .min/*
 
 # Embed the Nikola Soft robot mascot as a compressed SVG resource.
-$(obj)/.min/mascot.svg.gz: $(src)/mascot.svg $(WEBUI_FAILSAFE_GZIP_SCRIPT) FORCE
-	$(call cmd,force_checksrc)
-	$(call cmd,fsdata_gzembed)
-
 $(obj)/mascot.o: $(obj)/.min/mascot.svg.gz FORCE
 	$(call if_changed_dep,as_o_html)
