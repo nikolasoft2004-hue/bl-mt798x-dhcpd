@@ -36,10 +36,13 @@ jobs:
           ATF_CFG="atf-20240117-bacca82a8/configs/mt7981_cudy_wr3000u-v1_defconfig"
           UBOOT_CFG="uboot-mtk-20250711/configs/mt7981_cudy_wr3000u-v1_defconfig"
           BOARD_DTS="uboot-mtk-20250711/arch/arm/dts/mt7981-cudy-wr3000u-v1.dts"
+          DTS_MAKEFILE="uboot-mtk-20250711/arch/arm/dts/Makefile"
 
           test -s "$ATF_CFG"
           test -s "$UBOOT_CFG"
           test -s "$BOARD_DTS"
+          test -s "$DTS_MAKEFILE"
+          grep -Fq "mt7981-cudy-wr3000u-v1.dtb" "$DTS_MAKEFILE"
 
           grep -qx '_PLAT_MT7981=y' "$ATF_CFG"
           grep -qx '_MT7981_BOARD_BGA=y' "$ATF_CFG"
