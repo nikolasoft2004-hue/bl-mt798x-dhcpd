@@ -336,10 +336,12 @@ build_one_config() {
 	echo "Build ATF with config: ${cfg_name}"
 	echo "======================================================================"
 	local build_ok=1
-	if [ "${VERSION}" = "2025" ] || [ "${VERSION}" = "SP1" ] || [ "${VERSION}" = "SP2" ]; then
-		make -C "${ATF_DIR}" olddefconfig || build_ok=0
-	else
+	# MediaTek ATF SP1 (2024) does not provide the olddefconfig target.
+	# Its Kconfiglib integration normalizes the existing build/.config via defconfig.
+	if [ "${VERSION}" = "SP1" ]; then
 		make -C "${ATF_DIR}" defconfig || build_ok=0
+	else
+		make -C "${ATF_DIR}" olddefconfig || build_ok=0
 	fi
 	make -C "${ATF_DIR}" -f "${ATF_MKFILE}" clean \
 		CONFIG_CROSS_COMPILER="${TOOLCHAIN}" CROSS_COMPILER="${TOOLCHAIN}" || build_ok=0
