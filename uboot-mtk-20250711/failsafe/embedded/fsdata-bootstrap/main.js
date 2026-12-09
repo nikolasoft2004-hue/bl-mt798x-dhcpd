@@ -623,11 +623,19 @@ function ensureSidebar() {
     brandLogo.width = 28;
     brandLogo.height = 28;
     brandContainer.appendChild(brandLogo);
+    const brandCopy = document.createElement("div");
+    brandCopy.className = "brand-copy";
+
     const brandTitle = document.createElement("div");
     brandTitle.className = "title";
-    brandTitle.setAttribute("data-i18n", "app.name");
-    brandTitle.textContent = t("app.name");
-    brandContainer.appendChild(brandTitle);
+    brandTitle.textContent = "Nikola Soft";
+    brandCopy.appendChild(brandTitle);
+
+    const brandSubtitle = document.createElement("div");
+    brandSubtitle.className = "brand-subtitle";
+    brandSubtitle.textContent = "RECOVERY CONSOLE";
+    brandCopy.appendChild(brandSubtitle);
+    brandContainer.appendChild(brandCopy);
 
     const helpButton = document.createElement("button");
     helpButton.type = "button";
