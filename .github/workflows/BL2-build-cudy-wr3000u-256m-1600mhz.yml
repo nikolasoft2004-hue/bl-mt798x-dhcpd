@@ -93,6 +93,8 @@ jobs:
 
           mkdir -p upload
           cp "${IMAGES[0]}" upload/Cudy-WR3000U-WBR3000UAX-v1-256M-BL2-CPU1600.img
+          cp "$CONFIG" upload/ATF-build.config
+          grep -E '^(MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=)' "$CONFIG" > upload/BL2-CONFIG-CHECK.txt
           sha256sum upload/*.img | tee upload/SHA256SUMS.txt
           {
             echo "ATF_VERSION=$VERSION"
