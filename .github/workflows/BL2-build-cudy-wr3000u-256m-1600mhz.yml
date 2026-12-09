@@ -2,6 +2,7 @@
 #
 # Dedicated BL2 build for Cudy WR3000U v1 / WBR3000UAX v1
 # MT7981B + DDR3 BGA, CPU ARMPLL target 1600 MHz.
+# FIP geometry must match the board layout: base 0x3c0000, size 0x200000.
 #
 name: BL2 Build - Cudy WR3000U v1 256M (CPU 1600)
 
@@ -44,15 +45,21 @@ jobs:
           sudo apt-get -qq install $(cat depends/ubuntu-22.04)
           sudo timedatectl set-timezone "$TZ"
 
-      - name: Validate Cudy build profile
+      - name: Validate Cudy board-specific BL2 profile
         shell: bash
         run: |
           set -euo pipefail
-          test -f mt798x_atf/normal/mt7981-ddr3-bga.config
-          grep -qx '_PLAT_MT7981=y' mt798x_atf/normal/mt7981-ddr3-bga.config
-          grep -qx '_MT7981_BOARD_BGA=y' mt798x_atf/normal/mt7981-ddr3-bga.config
-          echo "Target: MT7981B / DDR3 BGA"
+          PROFILE="mt798x_atf/normal/mt7981-cudy-wbr3000uax-v1-256m.config"
+          test -s "$PROFILE"
+          grep -qx '_PLAT_MT7981=y' "$PROFILE"
+          grep -qx '_MT7981_BOARD_BGA=y' "$PROFILE"
+          grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$PROFILE"
+          grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$PROFILE"
+          grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$PROFILE"
+          grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$PROFILE"
+          echo "Target: Cudy WBR3000UAX v1 / WR3000U v1, MT7981B DDR3 BGA"
           echo "CPU ARMPLL target: 1600 MHz"
+          echo "FIP base: 0x3c0000; FIP size: 0x200000"
           echo "ATF version: $VERSION"
           echo "Source branch: $GITHUB_REF_NAME"
 
@@ -61,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./compile_atf.sh
-          VERSION="$VERSION" CFG_SUBDIR=normal OC7981="$OC7981" ./compile_atf.sh normal/mt7981-ddr3-bga
+          VERSION="$VERSION" CFG_SUBDIR=normal OC7981="$OC7981" ./compile_atf.sh normal/mt7981-cudy-wbr3000uax-v1-256m
 
       - name: Verify generated BL2 configuration and image
         id: verify
@@ -79,6 +86,10 @@ jobs:
           CONFIG="$ATF_DIR/build/.config"
           test -f "$CONFIG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$CONFIG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$CONFIG"
+          grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$CONFIG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$CONFIG"
+          grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$CONFIG"
           if grep -Eq '^MT7981_ARMPLL_FREQ_(1300|1400|1500|1700|1800)=y$' "$CONFIG"; then
             echo "Unexpected competing MT7981 ARMPLL frequency option" >&2
             exit 1
@@ -86,15 +97,15 @@ jobs:
 
           mapfile -t IMAGES < <(find output_bl2 -maxdepth 1 -type f -name '*.img' -print)
           if [ "${#IMAGES[@]}" -ne 1 ]; then
-            printf 'Expected exactly one BL2 image, found %s\n' "${#IMAGES[@]}" >&2
-            printf '%s\n' "${IMAGES[@]}" >&2
+            printf 'Expected exactly one BL2 image, found %s\\n' "${#IMAGES[@]}" >&2
+            printf '%s\\n' "${IMAGES[@]}" >&2
             exit 1
           fi
 
           mkdir -p upload
           cp "${IMAGES[0]}" upload/Cudy-WR3000U-WBR3000UAX-v1-256M-BL2-CPU1600.img
           cp "$CONFIG" upload/ATF-build.config
-          grep -E '^(MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=)' "$CONFIG" > upload/BL2-CONFIG-CHECK.txt
+          grep -E '^(MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$CONFIG" > upload/BL2-CONFIG-CHECK.txt
           sha256sum upload/*.img | tee upload/SHA256SUMS.txt
           {
             echo "ATF_VERSION=$VERSION"
@@ -102,6 +113,9 @@ jobs:
             echo "CPU_ARMPLL_MHZ=1600"
             echo "DRAM_PROFILE=MT7981 DDR3 BGA (unchanged)"
             echo "TARGETS=Cudy WR3000U v1; WBR3000UAX v1"
+            echo "NAND=256 MiB SPI NAND"
+            echo "FIP_BASE=0x3c0000"
+            echo "FIP_SIZE=0x200000"
           } > upload/BUILD-INFO.txt
           ls -lh upload
 
