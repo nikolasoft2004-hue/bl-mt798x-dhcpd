@@ -506,7 +506,7 @@ function ensureFavicon() {
     }
 }
 
-const LOGO_CACHE_KEY = "failsafe_logo_dataurl";
+const LOGO_CACHE_KEY = "failsafe_logo_dataurl_v2";
 
 function getLogoSrc() {
     try {

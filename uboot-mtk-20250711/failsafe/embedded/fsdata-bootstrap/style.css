@@ -2867,3 +2867,8 @@ html[data-theme="light"] button.button {
     .sidebar-mascot { flex-basis: 78px; min-height: 78px; }
     .sidebar-mascot img { width: 76px; height: 82px; }
 }
+
+/* Keep the colored brand mark visible in dark mode. */
+html[data-theme="dark"] .sidebar-brand .logo {
+    filter: none;
+}
