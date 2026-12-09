@@ -571,7 +571,7 @@ function ensureBranding() {
     if (versionNode.querySelector?.("#project-info")) return;
     const projectInfo = document.createElement("div");
     projectInfo.id = "project-info";
-    projectInfo.innerHTML = `You can find more infomation about this project: <a href="${PROJECT_REPO_URL}" target="_blank" rel="noopener">Github</a>`;
+    projectInfo.textContent = "";
     versionNode.appendChild(projectInfo);
 }
 
@@ -839,12 +839,7 @@ function ensureHelpModal() {
     info.appendChild(authorDt);
 
     const authorDd = document.createElement("dd");
-    const authorLink = document.createElement("a");
-    authorLink.href = GITHUB_USER_URL;
-    authorLink.target = "_blank";
-    authorLink.rel = "noopener";
-    authorLink.textContent = AUTHOR_DISPLAY;
-    authorDd.appendChild(authorLink);
+    authorDd.textContent = AUTHOR_DISPLAY;
     info.appendChild(authorDd);
 
     const projectDt = document.createElement("dt");
@@ -853,12 +848,7 @@ function ensureHelpModal() {
     info.appendChild(projectDt);
 
     const projectDd = document.createElement("dd");
-    const projectLink = document.createElement("a");
-    projectLink.href = PROJECT_REPO_URL;
-    projectLink.target = "_blank";
-    projectLink.rel = "noopener";
-    projectLink.textContent = "Yuzhii0718/bl-mt798x-dhcpd";
-    projectDd.appendChild(projectLink);
+    projectDd.textContent = "Nikola Soft Recovery";
     info.appendChild(projectDd);
 
     body.appendChild(info);
