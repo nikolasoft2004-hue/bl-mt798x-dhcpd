@@ -1,0 +1,39 @@
+name: Cudy WR3000U v1 256M FIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc-aarch64-linux-gnu build-essential flex bison libssl-dev \
+            device-tree-compiler qemu-user-static nodejs npm
+
+      - name: Build Cudy WR3000U v1 FIP
+        run: |
+          set -euo pipefail
+          make BOARD=cudy_wr3000u-v1 VERSION=SP1 VARIANT=default \
+            BUILD_FIP=y BUILD_ATF=n BUILD_GPT=n BUILD_LOG=y
+          echo "=== Build outputs ==="
+          find output -maxdepth 2 -type f -printf '%p %s bytes\n' | sort
+
+      - name: Upload FIP and BL2 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cudy-WR3000U-v1-256M-SP1-default
+          path: output/*
+          if-no-files-found: error
+          retention-days: 30
