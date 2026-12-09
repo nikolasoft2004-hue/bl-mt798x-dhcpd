@@ -97,8 +97,8 @@ jobs:
 
           mapfile -t IMAGES < <(find output_bl2 -maxdepth 1 -type f -name '*.img' -print)
           if [ "${#IMAGES[@]}" -ne 1 ]; then
-            printf 'Expected exactly one BL2 image, found %s\\n' "${#IMAGES[@]}" >&2
-            printf '%s\\n' "${IMAGES[@]}" >&2
+            printf 'Expected exactly one BL2 image, found %s\n' "${#IMAGES[@]}" >&2
+            printf '%s\n' "${IMAGES[@]}" >&2
             exit 1
           fi
 
