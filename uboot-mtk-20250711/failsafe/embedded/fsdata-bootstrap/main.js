@@ -12,8 +12,6 @@
 const AUTHOR_HANDLE = "Yuzhii0718";
 const AUTHOR_DISPLAY = "💡Yuzhii";
 const UBOOT_VERSION = 'UBOOT-MTK-20250711';
-const GITHUB_USER_URL = "https://github.com/Yuzhii0718/";
-const PROJECT_REPO_URL = "https://github.com/Yuzhii0718/bl-mt798x-dhcpd";
 
 // Single global state container (defined eagerly so early helpers can read it).
 var APP_STATE = {
