@@ -16,6 +16,12 @@
 		tick-timer = &timer0;
 	};
 
+	config {
+		bootcmd = "mtkboardboot";
+		blink_led = "blue:power";
+		system_led = "blue:power";
+	};
+
 	memory@40000000 {
 		device_type = "memory";
 		reg = <0x40000000 0x20000000>;
