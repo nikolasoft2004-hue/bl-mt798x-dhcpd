@@ -39,6 +39,7 @@ jobs:
           DTS_MAKEFILE="uboot-mtk-20250711/arch/arm/dts/Makefile"
 
           test -s "$ATF_CFG"
+          grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_CFG"
           test -s "$UBOOT_CFG"
           test -s "$BOARD_DTS"
           test -s "$DTS_MAKEFILE"
@@ -69,6 +70,11 @@ jobs:
           set -euo pipefail
           make BOARD=cudy_wr3000u-v1 VERSION=SP1 VARIANT=default \
             BUILD_FIP=y BUILD_ATF=n BUILD_GPT=n BUILD_LOG=y
+
+          ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
+          test -s "$ATF_BUILT_CONFIG"
+          grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_BUILT_CONFIG"
+          echo "Verified generated ATF configuration: MT7981 ARMPLL 1600 MHz"
 
       - name: Verify and package build outputs
         shell: bash
