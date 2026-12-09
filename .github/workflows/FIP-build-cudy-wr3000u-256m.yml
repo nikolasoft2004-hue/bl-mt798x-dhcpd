@@ -21,6 +21,17 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      # Cache downloaded .deb files between runs. The runner is still fresh,
+      # so apt must install packages each time; cached archives avoid re-downloading
+      # matching package versions. The key follows the dependency manifest.
+      - name: Cache APT package archives
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt/archives
+          key: apt-ubuntu-22.04-${{ hashFiles('depends/ubuntu-22.04') }}
+          restore-keys: |
+            apt-ubuntu-22.04-
+
       - name: Install repository build dependencies
         shell: bash
         run: |
