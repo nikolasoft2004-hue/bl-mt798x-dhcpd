@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./compile_atf.sh
-          VERSION="$VERSION" OC7981="$OC7981" ./compile_atf.sh normal/mt7981-ddr3-bga
+          VERSION="$VERSION" CFG_SUBDIR=normal OC7981="$OC7981" ./compile_atf.sh normal/mt7981-ddr3-bga
 
       - name: Verify generated BL2 configuration and image
         id: verify
