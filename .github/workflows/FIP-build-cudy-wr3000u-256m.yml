@@ -65,8 +65,7 @@ jobs:
           grep -qx '_PLAT_MT7981=y' "$ATF_CFG"
           grep -qx '_MT7981_BOARD_BGA=y' "$ATF_CFG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_CFG"
-          grep -qx 'DDR3_FREQ_1866=1' "$ATF_CFG"
-          grep -qx 'DDR3_FREQ_2133=0' "$ATF_CFG"
+          grep -qx '_DDR3_FREQ_1866=y' "$ATF_CFG"
           if grep -qx 'DDR3_FREQ_2133=1' "$ATF_CFG"; then
             echo "DDR3-2133 must be disabled for the factory DDR3-1866 profile" >&2
             exit 1
@@ -109,11 +108,12 @@ jobs:
           # same symbol spelling as the source defconfig.
           sed 's/^CONFIG_//' "$ATF_BUILT_CONFIG" > /tmp/cudy-atf-build.config
           echo "Generated TF-A settings:"
-          grep -E '^(MT7981_ARMPLL_FREQ_|DDR3_FREQ_|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' /tmp/cudy-atf-build.config || true
+          grep -E '^(_DDR3_FREQ_|DDR3_FREQ_|MT7981_ARMPLL_FREQ_|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' /tmp/cudy-atf-build.config || true
           for setting in \
             'MT7981_ARMPLL_FREQ_1600=y' \
+            '_DDR3_FREQ_1866=y' \
+            '_DDR3_FREQ_1866=y' \
             'DDR3_FREQ_1866=1' \
-            'DDR3_FREQ_2133=0' \
             '_ENABLE_OVERRIDE_FIP_BASE=y' \
             'OVERRIDE_FIP_BASE=0x3c0000' \
             '_ENABLE_OVERRIDE_FIP_SIZE=y' \
@@ -153,8 +153,8 @@ jobs:
           test -s "$ATF_BUILT_CONFIG"
           sed 's/^CONFIG_//' "$ATF_BUILT_CONFIG" > /tmp/cudy-atf-build.config
           grep -Fqx 'MT7981_ARMPLL_FREQ_1600=y' /tmp/cudy-atf-build.config
+          grep -Fqx '_DDR3_FREQ_1866=y' /tmp/cudy-atf-build.config
           grep -Fqx 'DDR3_FREQ_1866=1' /tmp/cudy-atf-build.config
-          grep -Fqx 'DDR3_FREQ_2133=0' /tmp/cudy-atf-build.config
           if grep -Fqx 'DDR3_FREQ_2133=1' /tmp/cudy-atf-build.config; then
             echo "Refusing to package FIP with DDR3-2133 enabled" >&2
             exit 1
@@ -162,7 +162,7 @@ jobs:
           cp "$ATF_BUILT_CONFIG" artifacts/ATF-build.config
           cp "atf-20240117-bacca82a8/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/ATF-board-defconfig
           cp "uboot-mtk-20250711/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/U-Boot-board-defconfig
-          grep -E '^(CONFIG_)?(MT7981_ARMPLL_FREQ_|DDR3_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-and-FIP-check.txt
+          grep -E '^(CONFIG_)?(_DDR3_FREQ_|DDR3_FREQ_|MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-and-FIP-check.txt
 
           BL2="$(find output -maxdepth 1 -type f -name 'bl2-mt7981_cudy_wr3000u-v1_SP1*.img' -size +0c -print -quit)"
           if [ -n "$BL2" ]; then cp "$BL2" artifacts/; fi
