@@ -97,8 +97,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+# build.sh already builds the board-specific ATF/BL2 as part of the FIP build.
+          # Do not invoke the separate generic compile_atf.sh batch (all SoCs/configs).
           make BOARD=cudy_wr3000u-v1 VERSION=SP1 VARIANT=default \
-            BUILD_FIP=y BUILD_ATF=y BUILD_GPT=n BUILD_LOG=y
+            BUILD_FIP=y BUILD_ATF=n BUILD_GPT=n BUILD_LOG=y
 
           ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
           test -s "$ATF_BUILT_CONFIG"
