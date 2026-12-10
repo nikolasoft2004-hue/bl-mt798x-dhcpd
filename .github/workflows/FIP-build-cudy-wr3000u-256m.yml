@@ -66,6 +66,7 @@ jobs:
           grep -qx '_MT7981_BOARD_BGA=y' "$ATF_CFG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_CFG"
           grep -qx 'DDR3_FREQ_1866=1' "$ATF_CFG"
+          grep -qx 'DDR3_FREQ_2133=0' "$ATF_CFG"
           if grep -qx 'DDR3_FREQ_2133=1' "$ATF_CFG"; then
             echo "DDR3-2133 must be disabled for the factory DDR3-1866 profile" >&2
             exit 1
@@ -112,6 +113,7 @@ jobs:
           for setting in \
             'MT7981_ARMPLL_FREQ_1600=y' \
             'DDR3_FREQ_1866=1' \
+            'DDR3_FREQ_2133=0' \
             '_ENABLE_OVERRIDE_FIP_BASE=y' \
             'OVERRIDE_FIP_BASE=0x3c0000' \
             '_ENABLE_OVERRIDE_FIP_SIZE=y' \
@@ -152,6 +154,7 @@ jobs:
           sed 's/^CONFIG_//' "$ATF_BUILT_CONFIG" > /tmp/cudy-atf-build.config
           grep -Fqx 'MT7981_ARMPLL_FREQ_1600=y' /tmp/cudy-atf-build.config
           grep -Fqx 'DDR3_FREQ_1866=1' /tmp/cudy-atf-build.config
+          grep -Fqx 'DDR3_FREQ_2133=0' /tmp/cudy-atf-build.config
           if grep -Fqx 'DDR3_FREQ_2133=1' /tmp/cudy-atf-build.config; then
             echo "Refusing to package FIP with DDR3-2133 enabled" >&2
             exit 1
