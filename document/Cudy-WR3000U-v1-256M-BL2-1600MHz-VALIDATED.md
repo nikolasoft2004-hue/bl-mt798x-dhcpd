@@ -1,6 +1,6 @@
-# Cudy WR3000U v1 / WBR3000UAX v1 — validated BL2 at 1600 MHz
+# Cudy WBR3000UAX v1 256MB / WR3000U v1 — validated BL2 at 1600 MHz
 
-Status: **hardware-tested and boot-validated** on Cudy WR3000U v1 / WBR3000UAX v1 with 256 MiB SPI NAND.
+Status: **hardware-tested and boot-validated** on Cudy WBR3000UAX v1 256MB and its WR3000U v1 hardware clone, with 256 MiB SPI NAND.
 
 ## Immutable tested artifact
 
