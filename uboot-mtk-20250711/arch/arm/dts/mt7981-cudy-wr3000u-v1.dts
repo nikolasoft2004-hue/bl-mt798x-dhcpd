@@ -8,7 +8,7 @@
 / {
 	#address-cells = <1>;
 	#size-cells = <1>;
-	model = "Cudy WR3000U v1 (256 MiB NAND)";
+	model = "Cudy WR3000U v1 / WBR3000UAX v1 (256 MiB NAND)";
 	compatible = "cudy,wr3000u-v1", "mediatek,mt7981", "mediatek,mt7981-rfb";
 
 	chosen {
