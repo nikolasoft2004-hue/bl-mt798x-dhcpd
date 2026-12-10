@@ -66,6 +66,7 @@ jobs:
           grep -qx 'CONFIG_MTK_UPGRADE_BL2_VERIFY=y' "$UBOOT_CFG"
 
           grep -Fq "mt7981-cudy-wr3000u-v1.dtb" "$DTS_MAKEFILE"
+          grep -Fqx 'model = "Cudy WR3000U v1 / WBR3000UAX v1 (256 MiB NAND)";' "$BOARD_DTS"
           grep -Fq 'reg = <0x40000000 0x20000000>;' "$BOARD_DTS"
           grep -Fq 'mediatek,switch = "mt7531";' "$BOARD_DTS"
           grep -Fq 'mediatek,nmbm;' "$BOARD_DTS"
