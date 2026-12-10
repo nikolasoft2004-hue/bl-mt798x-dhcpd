@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0
 #
-# Dedicated BL2 build for Cudy WR3000U v1 / WBR3000UAX v1
+# Dedicated BL2 build for Cudy WBR3000UAX v1 256MB (shared WR3000U v1 hardware profile)
 # MT7981B + DDR3 BGA, CPU ARMPLL target 1600 MHz.
 # FIP geometry must match the board layout: base 0x3c0000, size 0x200000.
 #
-name: BL2 Build - Cudy WR3000U v1 256M (CPU 1600)
+name: BL2 Build - Cudy WBR3000UAX v1 256MB (CPU 1600)
 
 on:
   workflow_dispatch:
@@ -45,7 +45,7 @@ jobs:
           sudo apt-get -qq install $(cat depends/ubuntu-22.04)
           sudo timedatectl set-timezone "$TZ"
 
-      - name: Validate Cudy board-specific BL2 profile
+      - name: Validate WBR3000UAX v1 hardware profile
         shell: bash
         run: |
           set -euo pipefail
@@ -63,14 +63,14 @@ jobs:
           echo "ATF version: $VERSION"
           echo "Source branch: $GITHUB_REF_NAME"
 
-      - name: Build BL2 at CPU 1600 MHz
+      - name: Build WBR3000UAX-compatible BL2 at CPU 1600 MHz
         shell: bash
         run: |
           set -euo pipefail
           chmod +x ./compile_atf.sh
           VERSION="$VERSION" CFG_SUBDIR=normal OC7981="$OC7981" ./compile_atf.sh normal/mt7981-cudy-wbr3000uax-v1-256m
 
-      - name: Verify generated BL2 configuration and image
+      - name: Verify WBR3000UAX BL2 configuration and image
         id: verify
         shell: bash
         run: |
@@ -103,7 +103,7 @@ jobs:
           fi
 
           mkdir -p upload
-          cp "${IMAGES[0]}" upload/Cudy-WR3000U-WBR3000UAX-v1-256M-BL2-CPU1600.img
+          cp "${IMAGES[0]}" upload/Cudy-WBR3000UAX-WR3000U-v1-256MB-BL2-CPU1600.img
           cp "$CONFIG" upload/ATF-build.config
           grep -E '^(MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$CONFIG" > upload/BL2-CONFIG-CHECK.txt
           sha256sum upload/*.img | tee upload/SHA256SUMS.txt
@@ -122,7 +122,7 @@ jobs:
       - name: Upload BL2 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Cudy-WR3000U-WBR3000UAX-v1-BL2-CPU1600-${{ inputs.ATF_VERSION }}
+          name: Cudy-WBR3000UAX-WR3000U-v1-256MB-BL2-CPU1600-${{ inputs.ATF_VERSION }}
           path: upload/*
           if-no-files-found: error
           retention-days: 30
