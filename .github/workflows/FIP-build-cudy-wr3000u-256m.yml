@@ -66,7 +66,7 @@ jobs:
           grep -qx '_MT7981_BOARD_BGA=y' "$ATF_CFG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_CFG"
           grep -qx '_DDR3_FREQ_1866=y' "$ATF_CFG"
-          if grep -qx 'DDR3_FREQ_2133=1' "$ATF_CFG"; then
+          if grep -Eq '^(_DDR3_FREQ_2133=y|DDR3_FREQ_2133=1)
             echo "DDR3-2133 must be disabled for the factory DDR3-1866 profile" >&2
             exit 1
           fi
@@ -112,6 +112,340 @@ jobs:
           for setting in \
             'MT7981_ARMPLL_FREQ_1600=y' \
             '_DDR3_FREQ_1866=y' \
+            'DDR3_FREQ_1866=1' \
+            '_ENABLE_OVERRIDE_FIP_BASE=y' \
+            'OVERRIDE_FIP_BASE=0x3c0000' \
+            '_ENABLE_OVERRIDE_FIP_SIZE=y' \
+            'OVERRIDE_FIP_SIZE=0x200000'; do
+            if ! grep -Fqx "$setting" /tmp/cudy-atf-build.config; then
+              echo "Missing or incorrect generated TF-A setting: $setting" >&2
+              exit 1
+            fi
+          done
+          if grep -Eq '^(_DDR3_FREQ_2133=y|DDR3_FREQ_2133=1)
+            echo "Generated ATF config unexpectedly enables DDR3-2133" >&2
+            exit 1
+          fi
+          echo "Verified generated ATF configuration: DDR3-1866, DDR3-2133 disabled, ARMPLL 1600 MHz and fixed FIP geometry"
+
+      - name: Verify and package build outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t FIPS < <(find output -maxdepth 1 -type f -name 'fip-mt7981_cudy_wr3000u-v1_SP1*.bin' -size +0c -print)
+          if [ "${#FIPS[@]}" -ne 1 ]; then
+            printf 'Expected exactly one Cudy SP1 FIP, found %s\n' "${#FIPS[@]}" >&2
+            printf '%s\n' "${FIPS[@]}" >&2
+            exit 1
+          fi
+          FIP="${FIPS[0]}"
+          FIP_SIZE="$(stat -c%s "$FIP")"
+          if [ "$FIP_SIZE" -gt $((0x200000)) ]; then
+            echo "FIP exceeds the board's 0x200000-byte partition: $FIP_SIZE bytes" >&2
+            exit 1
+          fi
+
+          mkdir -p artifacts
+          cp "$FIP" artifacts/
+          ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
+          test -s "$ATF_BUILT_CONFIG"
+          sed 's/^CONFIG_//' "$ATF_BUILT_CONFIG" > /tmp/cudy-atf-build.config
+          grep -Fqx 'MT7981_ARMPLL_FREQ_1600=y' /tmp/cudy-atf-build.config
+          grep -Fqx '_DDR3_FREQ_1866=y' /tmp/cudy-atf-build.config
+          grep -Fqx '_DDR3_FREQ_1866=y' /tmp/cudy-atf-build.config
+          grep -Fqx 'DDR3_FREQ_1866=1' /tmp/cudy-atf-build.config
+          if grep -Fqx 'DDR3_FREQ_2133=1' /tmp/cudy-atf-build.config; then
+            echo "Refusing to package FIP with DDR3-2133 enabled" >&2
+            exit 1
+          fi
+          cp "$ATF_BUILT_CONFIG" artifacts/ATF-build.config
+          cp "atf-20240117-bacca82a8/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/ATF-board-defconfig
+          cp "uboot-mtk-20250711/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/U-Boot-board-defconfig
+          grep -E '^(CONFIG_)?(_DDR3_FREQ_|DDR3_FREQ_|MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-and-FIP-check.txt
+
+          BL2="$(find output -maxdepth 1 -type f -name 'bl2-mt7981_cudy_wr3000u-v1_SP1*.img' -size +0c -print -quit)"
+          if [ -n "$BL2" ]; then cp "$BL2" artifacts/; fi
+          LOG="$(find output -maxdepth 1 -type f -name 'build-cudy_wr3000u-v1-SP1-default.log' -size +0c -print -quit)"
+          if [ -n "$LOG" ]; then cp "$LOG" artifacts/; fi
+
+          {
+            echo "Targets: Cudy WR3000U v1; Cudy WBR3000UAX v1"
+            echo "Shared hardware/configuration: mt7981_cudy_wr3000u-v1"
+            echo "SoC: MediaTek MT7981B"
+            echo "DRAM: 512 MiB factory DDR3-1866 (933 MHz clock)"
+            echo "DDR3-2133: disabled"
+            echo "NAND: 256 MiB SPI NAND"
+            echo "ATF: SP1 (2024)"
+            echo "U-Boot: 2025"
+            echo "CPU ARMPLL target: 1600 MHz (verified generated ATF .config)"
+            echo "DRAM target: DDR3-1866 (verified generated ATF .config)"
+            echo "FIP base: 0x3c0000"
+            echo "FIP partition size: 0x200000"
+            echo "FIP image size: $FIP_SIZE bytes"
+            echo "Source branch: $GITHUB_REF_NAME"
+            echo "Source commit: $GITHUB_SHA"
+          } > artifacts/BUILD-INFO.txt
+
+          (cd artifacts && sha256sum * > SHA256SUMS.txt)
+          find artifacts -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+
+      - name: Upload Cudy FIP artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cudy-WR3000U-WBR3000UAX-256MB-FIP-SP1
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+ "$ATF_CFG"; then
+            echo "DDR3-2133 must be disabled for the factory DDR3-1866 profile" >&2
+            exit 1
+          fi
+          grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$ATF_CFG"
+          grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$ATF_CFG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$ATF_CFG"
+          grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$ATF_CFG"
+
+          grep -Fqx 'CONFIG_DEFAULT_DEVICE_TREE="mt7981-cudy-wr3000u-v1"' "$UBOOT_CFG"
+          grep -Fq 'CONFIG_MTDPARTS_DEFAULT="nmbm0:1024k(bl2),512k(u-boot-env),2048k(Factory),256k(bdinfo),2048k(fip),235520k(ubi)"' "$UBOOT_CFG"
+          grep -qx 'CONFIG_ENABLE_NAND_NMBM=y' "$UBOOT_CFG"
+          grep -qx 'CONFIG_MTK_UPGRADE_BL2_VERIFY=y' "$UBOOT_CFG"
+
+          grep -Fq "mt7981-cudy-wr3000u-v1.dtb" "$DTS_MAKEFILE"
+          grep -Fq 'model = "Cudy WR3000U v1 / WBR3000UAX v1 (256 MiB NAND)";' "$BOARD_DTS"
+          grep -Fq 'compatible = "cudy,wr3000u-v1", "cudy,wbr3000uax-v1-256", "mediatek,mt7981", "mediatek,mt7981-rfb";' "$BOARD_DTS"
+          grep -Fq 'reg = <0x40000000 0x20000000>;' "$BOARD_DTS"
+          grep -Fq 'mediatek,switch = "mt7531";' "$BOARD_DTS"
+          grep -Fq 'mediatek,nmbm;' "$BOARD_DTS"
+
+          echo "Validated targets: Cudy WR3000U v1 and WBR3000UAX v1 (shared hardware profile)"
+          echo "Platform: MT7981B, 512 MiB DDR3, 256 MiB SPI NAND"
+          echo "ATF: SP1 (2024); U-Boot: 2025; CPU ARMPLL: 1600 MHz"
+          echo "DRAM: factory DDR3-1866 (933 MHz clock); DDR3-2133 disabled"
+          echo "FIP base: 0x3c0000; FIP maximum size: 0x200000"
+
+      - name: Build Cudy WR3000U / WBR3000UAX FIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          # build.sh already builds the board-specific ATF/BL2 as part of the FIP build.
+          # Do not invoke the separate generic compile_atf.sh batch (all SoCs/configs).
+          make BOARD=cudy_wr3000u-v1 VERSION=SP1 VARIANT=default \
+            BUILD_FIP=y BUILD_ATF=n BUILD_GPT=n BUILD_LOG=y
+
+          ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
+          test -s "$ATF_BUILT_CONFIG"
+          # Normalize Kconfig's generated CONFIG_ prefix so checks use the
+          # same symbol spelling as the source defconfig.
+          sed 's/^CONFIG_//' "$ATF_BUILT_CONFIG" > /tmp/cudy-atf-build.config
+          echo "Generated TF-A settings:"
+          grep -E '^(_DDR3_FREQ_|DDR3_FREQ_|MT7981_ARMPLL_FREQ_|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' /tmp/cudy-atf-build.config || true
+          for setting in \
+            'MT7981_ARMPLL_FREQ_1600=y' \
+            '_DDR3_FREQ_1866=y' \
+            'DDR3_FREQ_1866=1' \
+            '_ENABLE_OVERRIDE_FIP_BASE=y' \
+            'OVERRIDE_FIP_BASE=0x3c0000' \
+            '_ENABLE_OVERRIDE_FIP_SIZE=y' \
+            'OVERRIDE_FIP_SIZE=0x200000'; do
+            if ! grep -Fqx "$setting" /tmp/cudy-atf-build.config; then
+              echo "Missing or incorrect generated TF-A setting: $setting" >&2
+              exit 1
+            fi
+          done
+          if grep -Eq '^DDR3_FREQ_2133=1$' /tmp/cudy-atf-build.config; then
+            echo "Generated ATF config unexpectedly enables DDR3-2133" >&2
+            exit 1
+          fi
+          echo "Verified generated ATF configuration: DDR3-1866, DDR3-2133 disabled, ARMPLL 1600 MHz and fixed FIP geometry"
+
+      - name: Verify and package build outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t FIPS < <(find output -maxdepth 1 -type f -name 'fip-mt7981_cudy_wr3000u-v1_SP1*.bin' -size +0c -print)
+          if [ "${#FIPS[@]}" -ne 1 ]; then
+            printf 'Expected exactly one Cudy SP1 FIP, found %s\n' "${#FIPS[@]}" >&2
+            printf '%s\n' "${FIPS[@]}" >&2
+            exit 1
+          fi
+          FIP="${FIPS[0]}"
+          FIP_SIZE="$(stat -c%s "$FIP")"
+          if [ "$FIP_SIZE" -gt $((0x200000)) ]; then
+            echo "FIP exceeds the board's 0x200000-byte partition: $FIP_SIZE bytes" >&2
+            exit 1
+          fi
+
+          mkdir -p artifacts
+          cp "$FIP" artifacts/
+          ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
+          test -s "$ATF_BUILT_CONFIG"
+          sed 's/^CONFIG_//' "$ATF_BUILT_CONFIG" > /tmp/cudy-atf-build.config
+          grep -Fqx 'MT7981_ARMPLL_FREQ_1600=y' /tmp/cudy-atf-build.config
+          grep -Fqx '_DDR3_FREQ_1866=y' /tmp/cudy-atf-build.config
+          grep -Fqx 'DDR3_FREQ_1866=1' /tmp/cudy-atf-build.config
+          if grep -Fqx 'DDR3_FREQ_2133=1' /tmp/cudy-atf-build.config; then
+            echo "Refusing to package FIP with DDR3-2133 enabled" >&2
+            exit 1
+          fi
+          cp "$ATF_BUILT_CONFIG" artifacts/ATF-build.config
+          cp "atf-20240117-bacca82a8/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/ATF-board-defconfig
+          cp "uboot-mtk-20250711/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/U-Boot-board-defconfig
+          grep -E '^(CONFIG_)?(_DDR3_FREQ_|DDR3_FREQ_|MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-and-FIP-check.txt
+
+          BL2="$(find output -maxdepth 1 -type f -name 'bl2-mt7981_cudy_wr3000u-v1_SP1*.img' -size +0c -print -quit)"
+          if [ -n "$BL2" ]; then cp "$BL2" artifacts/; fi
+          LOG="$(find output -maxdepth 1 -type f -name 'build-cudy_wr3000u-v1-SP1-default.log' -size +0c -print -quit)"
+          if [ -n "$LOG" ]; then cp "$LOG" artifacts/; fi
+
+          {
+            echo "Targets: Cudy WR3000U v1; Cudy WBR3000UAX v1"
+            echo "Shared hardware/configuration: mt7981_cudy_wr3000u-v1"
+            echo "SoC: MediaTek MT7981B"
+            echo "DRAM: 512 MiB factory DDR3-1866 (933 MHz clock)"
+            echo "DDR3-2133: disabled"
+            echo "NAND: 256 MiB SPI NAND"
+            echo "ATF: SP1 (2024)"
+            echo "U-Boot: 2025"
+            echo "CPU ARMPLL target: 1600 MHz (verified generated ATF .config)"
+            echo "DRAM target: DDR3-1866 (verified generated ATF .config)"
+            echo "FIP base: 0x3c0000"
+            echo "FIP partition size: 0x200000"
+            echo "FIP image size: $FIP_SIZE bytes"
+            echo "Source branch: $GITHUB_REF_NAME"
+            echo "Source commit: $GITHUB_SHA"
+          } > artifacts/BUILD-INFO.txt
+
+          (cd artifacts && sha256sum * > SHA256SUMS.txt)
+          find artifacts -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+
+      - name: Upload Cudy FIP artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cudy-WR3000U-WBR3000UAX-256MB-FIP-SP1
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+ /tmp/cudy-atf-build.config; then
+            echo "Generated ATF config unexpectedly enables DDR3-2133" >&2
+            exit 1
+          fi
+          echo "Verified generated ATF configuration: DDR3-1866, DDR3-2133 disabled, ARMPLL 1600 MHz and fixed FIP geometry"
+
+      - name: Verify and package build outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t FIPS < <(find output -maxdepth 1 -type f -name 'fip-mt7981_cudy_wr3000u-v1_SP1*.bin' -size +0c -print)
+          if [ "${#FIPS[@]}" -ne 1 ]; then
+            printf 'Expected exactly one Cudy SP1 FIP, found %s\n' "${#FIPS[@]}" >&2
+            printf '%s\n' "${FIPS[@]}" >&2
+            exit 1
+          fi
+          FIP="${FIPS[0]}"
+          FIP_SIZE="$(stat -c%s "$FIP")"
+          if [ "$FIP_SIZE" -gt $((0x200000)) ]; then
+            echo "FIP exceeds the board's 0x200000-byte partition: $FIP_SIZE bytes" >&2
+            exit 1
+          fi
+
+          mkdir -p artifacts
+          cp "$FIP" artifacts/
+          ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
+          test -s "$ATF_BUILT_CONFIG"
+          sed 's/^CONFIG_//' "$ATF_BUILT_CONFIG" > /tmp/cudy-atf-build.config
+          grep -Fqx 'MT7981_ARMPLL_FREQ_1600=y' /tmp/cudy-atf-build.config
+          grep -Fqx '_DDR3_FREQ_1866=y' /tmp/cudy-atf-build.config
+          grep -Fqx 'DDR3_FREQ_1866=1' /tmp/cudy-atf-build.config
+          if grep -Fqx 'DDR3_FREQ_2133=1' /tmp/cudy-atf-build.config; then
+            echo "Refusing to package FIP with DDR3-2133 enabled" >&2
+            exit 1
+          fi
+          cp "$ATF_BUILT_CONFIG" artifacts/ATF-build.config
+          cp "atf-20240117-bacca82a8/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/ATF-board-defconfig
+          cp "uboot-mtk-20250711/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/U-Boot-board-defconfig
+          grep -E '^(CONFIG_)?(_DDR3_FREQ_|DDR3_FREQ_|MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-and-FIP-check.txt
+
+          BL2="$(find output -maxdepth 1 -type f -name 'bl2-mt7981_cudy_wr3000u-v1_SP1*.img' -size +0c -print -quit)"
+          if [ -n "$BL2" ]; then cp "$BL2" artifacts/; fi
+          LOG="$(find output -maxdepth 1 -type f -name 'build-cudy_wr3000u-v1-SP1-default.log' -size +0c -print -quit)"
+          if [ -n "$LOG" ]; then cp "$LOG" artifacts/; fi
+
+          {
+            echo "Targets: Cudy WR3000U v1; Cudy WBR3000UAX v1"
+            echo "Shared hardware/configuration: mt7981_cudy_wr3000u-v1"
+            echo "SoC: MediaTek MT7981B"
+            echo "DRAM: 512 MiB factory DDR3-1866 (933 MHz clock)"
+            echo "DDR3-2133: disabled"
+            echo "NAND: 256 MiB SPI NAND"
+            echo "ATF: SP1 (2024)"
+            echo "U-Boot: 2025"
+            echo "CPU ARMPLL target: 1600 MHz (verified generated ATF .config)"
+            echo "DRAM target: DDR3-1866 (verified generated ATF .config)"
+            echo "FIP base: 0x3c0000"
+            echo "FIP partition size: 0x200000"
+            echo "FIP image size: $FIP_SIZE bytes"
+            echo "Source branch: $GITHUB_REF_NAME"
+            echo "Source commit: $GITHUB_SHA"
+          } > artifacts/BUILD-INFO.txt
+
+          (cd artifacts && sha256sum * > SHA256SUMS.txt)
+          find artifacts -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+
+      - name: Upload Cudy FIP artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cudy-WR3000U-WBR3000UAX-256MB-FIP-SP1
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+ "$ATF_CFG"; then
+            echo "DDR3-2133 must be disabled for the factory DDR3-1866 profile" >&2
+            exit 1
+          fi
+          grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$ATF_CFG"
+          grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$ATF_CFG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$ATF_CFG"
+          grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$ATF_CFG"
+
+          grep -Fqx 'CONFIG_DEFAULT_DEVICE_TREE="mt7981-cudy-wr3000u-v1"' "$UBOOT_CFG"
+          grep -Fq 'CONFIG_MTDPARTS_DEFAULT="nmbm0:1024k(bl2),512k(u-boot-env),2048k(Factory),256k(bdinfo),2048k(fip),235520k(ubi)"' "$UBOOT_CFG"
+          grep -qx 'CONFIG_ENABLE_NAND_NMBM=y' "$UBOOT_CFG"
+          grep -qx 'CONFIG_MTK_UPGRADE_BL2_VERIFY=y' "$UBOOT_CFG"
+
+          grep -Fq "mt7981-cudy-wr3000u-v1.dtb" "$DTS_MAKEFILE"
+          grep -Fq 'model = "Cudy WR3000U v1 / WBR3000UAX v1 (256 MiB NAND)";' "$BOARD_DTS"
+          grep -Fq 'compatible = "cudy,wr3000u-v1", "cudy,wbr3000uax-v1-256", "mediatek,mt7981", "mediatek,mt7981-rfb";' "$BOARD_DTS"
+          grep -Fq 'reg = <0x40000000 0x20000000>;' "$BOARD_DTS"
+          grep -Fq 'mediatek,switch = "mt7531";' "$BOARD_DTS"
+          grep -Fq 'mediatek,nmbm;' "$BOARD_DTS"
+
+          echo "Validated targets: Cudy WR3000U v1 and WBR3000UAX v1 (shared hardware profile)"
+          echo "Platform: MT7981B, 512 MiB DDR3, 256 MiB SPI NAND"
+          echo "ATF: SP1 (2024); U-Boot: 2025; CPU ARMPLL: 1600 MHz"
+          echo "DRAM: factory DDR3-1866 (933 MHz clock); DDR3-2133 disabled"
+          echo "FIP base: 0x3c0000; FIP maximum size: 0x200000"
+
+      - name: Build Cudy WR3000U / WBR3000UAX FIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          # build.sh already builds the board-specific ATF/BL2 as part of the FIP build.
+          # Do not invoke the separate generic compile_atf.sh batch (all SoCs/configs).
+          make BOARD=cudy_wr3000u-v1 VERSION=SP1 VARIANT=default \
+            BUILD_FIP=y BUILD_ATF=n BUILD_GPT=n BUILD_LOG=y
+
+          ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
+          test -s "$ATF_BUILT_CONFIG"
+          # Normalize Kconfig's generated CONFIG_ prefix so checks use the
+          # same symbol spelling as the source defconfig.
+          sed 's/^CONFIG_//' "$ATF_BUILT_CONFIG" > /tmp/cudy-atf-build.config
+          echo "Generated TF-A settings:"
+          grep -E '^(_DDR3_FREQ_|DDR3_FREQ_|MT7981_ARMPLL_FREQ_|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' /tmp/cudy-atf-build.config || true
+          for setting in \
+            'MT7981_ARMPLL_FREQ_1600=y' \
             '_DDR3_FREQ_1866=y' \
             'DDR3_FREQ_1866=1' \
             '_ENABLE_OVERRIDE_FIP_BASE=y' \
