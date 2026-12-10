@@ -1,4 +1,4 @@
-name: Cudy WBR3000UAX v1 256MB FIP (SP1)
+name: Cudy WR3000U v1 / WBR3000UAX v1 256MB FIP (SP1)
 
 on:
   workflow_dispatch:
@@ -7,13 +7,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: cudy-wbr3000uax-v1-256m-fip-${{ github.ref }}
+  group: cudy-wr3000u-wbr3000uax-256m-fip-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - name: Checkout source and submodules
         uses: actions/checkout@v4
@@ -21,9 +21,8 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      # Cache downloaded .deb files between runs. The runner is still fresh,
-      # so apt must install packages each time; cached archives avoid re-downloading
-      # matching package versions. The key follows the dependency manifest.
+      # GitHub-hosted runners are fresh for every run. Cache downloaded APT
+      # archives to avoid re-downloading unchanged build dependencies.
       - name: Cache APT package archives
         uses: actions/cache@v4
         with:
@@ -39,7 +38,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y $(cat depends/ubuntu-22.04)
 
-      - name: Validate Cudy WBR3000UAX v1 256MB build inputs (shared WR3000U v1 hardware profile)
+      - name: Validate Cudy WR3000U v1 / WBR3000UAX v1 build inputs
         shell: bash
         run: |
           set -euo pipefail
@@ -49,15 +48,13 @@ jobs:
           BOARD_DTS="uboot-mtk-20250711/arch/arm/dts/mt7981-cudy-wr3000u-v1.dts"
           DTS_MAKEFILE="uboot-mtk-20250711/arch/arm/dts/Makefile"
 
-          test -s "$ATF_CFG"
-          grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_CFG"
-          test -s "$UBOOT_CFG"
-          test -s "$BOARD_DTS"
-          test -s "$DTS_MAKEFILE"
-          grep -Fq "mt7981-cudy-wr3000u-v1.dtb" "$DTS_MAKEFILE"
+          for file in "$ATF_CFG" "$UBOOT_CFG" "$BOARD_DTS" "$DTS_MAKEFILE"; do
+            test -s "$file" || { echo "Missing required build input: $file" >&2; exit 1; }
+          done
 
           grep -qx '_PLAT_MT7981=y' "$ATF_CFG"
           grep -qx '_MT7981_BOARD_BGA=y' "$ATF_CFG"
+          grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_CFG"
           grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$ATF_CFG"
           grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$ATF_CFG"
           grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$ATF_CFG"
@@ -65,17 +62,20 @@ jobs:
 
           grep -Fqx 'CONFIG_DEFAULT_DEVICE_TREE="mt7981-cudy-wr3000u-v1"' "$UBOOT_CFG"
           grep -Fq 'CONFIG_MTDPARTS_DEFAULT="nmbm0:1024k(bl2),512k(u-boot-env),2048k(Factory),256k(bdinfo),2048k(fip),235520k(ubi)"' "$UBOOT_CFG"
+          grep -qx 'CONFIG_ENABLE_NAND_NMBM=y' "$UBOOT_CFG"
+          grep -qx 'CONFIG_MTK_UPGRADE_BL2_VERIFY=y' "$UBOOT_CFG"
 
+          grep -Fq "mt7981-cudy-wr3000u-v1.dtb" "$DTS_MAKEFILE"
           grep -Fq 'reg = <0x40000000 0x20000000>;' "$BOARD_DTS"
           grep -Fq 'mediatek,switch = "mt7531";' "$BOARD_DTS"
           grep -Fq 'mediatek,nmbm;' "$BOARD_DTS"
 
-          echo "Validated product: Cudy WBR3000UAX v1 256MB"\n          echo "Hardware profile: shared with Cudy WR3000U v1 (same board/configuration)"\n          echo "Platform: MT7981B, 512 MiB DRAM, 256 MiB NAND"
-          echo "ATF: SP1 (2024); U-Boot: 2025"
-          echo "FIP base: 0x3c0000; FIP size: 0x200000"
-          echo "NAND partition map: BL2 / U-Boot ENV / Factory / BDINFO / FIP / UBI"
+          echo "Validated targets: Cudy WR3000U v1 and WBR3000UAX v1 (shared hardware profile)"
+          echo "Platform: MT7981B, 512 MiB DDR3, 256 MiB SPI NAND"
+          echo "ATF: SP1 (2024); U-Boot: 2025; CPU ARMPLL: 1600 MHz"
+          echo "FIP base: 0x3c0000; FIP maximum size: 0x200000"
 
-      - name: Build Cudy WBR3000UAX v1 256MB FIP (using shared WR3000U v1 config)
+      - name: Build Cudy WR3000U / WBR3000UAX FIP
         shell: bash
         run: |
           set -euo pipefail
@@ -85,15 +85,29 @@ jobs:
           ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
           test -s "$ATF_BUILT_CONFIG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_BUILT_CONFIG"
-          echo "Verified generated ATF configuration: MT7981 ARMPLL 1600 MHz"
+          grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$ATF_BUILT_CONFIG"
+          grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$ATF_BUILT_CONFIG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$ATF_BUILT_CONFIG"
+          grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$ATF_BUILT_CONFIG"
+          echo "Verified generated ATF configuration: ARMPLL 1600 MHz and fixed FIP geometry"
 
       - name: Verify and package build outputs
         shell: bash
         run: |
           set -euo pipefail
 
-          FIP="$(find output -maxdepth 1 -type f -name 'fip-mt7981_cudy_wr3000u-v1_SP1*.bin' -size +0c -print -quit)"
-          test -n "$FIP" || { echo "Expected WBR3000UAX-compatible SP1 FIP was not produced" >&2; exit 1; }
+          mapfile -t FIPS < <(find output -maxdepth 1 -type f -name 'fip-mt7981_cudy_wr3000u-v1_SP1*.bin' -size +0c -print)
+          if [ "${#FIPS[@]}" -ne 1 ]; then
+            printf 'Expected exactly one Cudy SP1 FIP, found %s\n' "${#FIPS[@]}" >&2
+            printf '%s\n' "${FIPS[@]}" >&2
+            exit 1
+          fi
+          FIP="${FIPS[0]}"
+          FIP_SIZE="$(stat -c%s "$FIP")"
+          if [ "$FIP_SIZE" -gt $((0x200000)) ]; then
+            echo "FIP exceeds the board's 0x200000-byte partition: $FIP_SIZE bytes" >&2
+            exit 1
+          fi
 
           mkdir -p artifacts
           cp "$FIP" artifacts/
@@ -101,34 +115,38 @@ jobs:
           test -s "$ATF_BUILT_CONFIG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_BUILT_CONFIG"
           cp "$ATF_BUILT_CONFIG" artifacts/ATF-build.config
-          grep -E '^(MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-check.txt
+          cp "atf-20240117-bacca82a8/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/ATF-board-defconfig
+          cp "uboot-mtk-20250711/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/U-Boot-board-defconfig
+          grep -E '^(MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-and-FIP-check.txt
+
           BL2="$(find output -maxdepth 1 -type f -name 'bl2-mt7981_cudy_wr3000u-v1_SP1*.img' -size +0c -print -quit)"
           if [ -n "$BL2" ]; then cp "$BL2" artifacts/; fi
           LOG="$(find output -maxdepth 1 -type f -name 'build-cudy_wr3000u-v1-SP1-default.log' -size +0c -print -quit)"
           if [ -n "$LOG" ]; then cp "$LOG" artifacts/; fi
 
           {
-            echo "Product: Cudy WBR3000UAX v1 256MB"\n            echo "Hardware profile/config: Cudy WR3000U v1 (shared clone platform)"
+            echo "Targets: Cudy WR3000U v1; Cudy WBR3000UAX v1"
+            echo "Shared hardware/configuration: mt7981_cudy_wr3000u-v1"
             echo "SoC: MediaTek MT7981B"
             echo "DRAM: 512 MiB DDR3"
             echo "NAND: 256 MiB SPI NAND"
             echo "ATF: SP1 (2024)"
             echo "U-Boot: 2025"
             echo "CPU ARMPLL target: 1600 MHz (verified generated ATF .config)"
-            echo "BL2: rebuilt with ATF SP1 (not byte-identical to standalone ATF 2025 BL2)"
             echo "FIP base: 0x3c0000"
-            echo "FIP size: 0x200000"
+            echo "FIP partition size: 0x200000"
+            echo "FIP image size: $FIP_SIZE bytes"
             echo "Source branch: $GITHUB_REF_NAME"
             echo "Source commit: $GITHUB_SHA"
           } > artifacts/BUILD-INFO.txt
 
           (cd artifacts && sha256sum * > SHA256SUMS.txt)
-          find artifacts -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
+          find artifacts -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 
-      - name: Upload Cudy WBR3000UAX FIP artifacts
+      - name: Upload Cudy FIP artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Cudy-WBR3000UAX-v1-256MB-FIP-SP1
+          name: Cudy-WR3000U-WBR3000UAX-256MB-FIP-SP1
           path: artifacts/*
           if-no-files-found: error
           retention-days: 30
