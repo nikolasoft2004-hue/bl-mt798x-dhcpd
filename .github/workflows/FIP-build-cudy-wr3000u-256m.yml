@@ -65,6 +65,11 @@ jobs:
           grep -qx '_PLAT_MT7981=y' "$ATF_CFG"
           grep -qx '_MT7981_BOARD_BGA=y' "$ATF_CFG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_CFG"
+          grep -qx 'DDR3_FREQ_1866=1' "$ATF_CFG"
+          if grep -qx 'DDR3_FREQ_2133=1' "$ATF_CFG"; then
+            echo "DDR3-2133 must be disabled for the factory DDR3-1866 profile" >&2
+            exit 1
+          fi
           grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$ATF_CFG"
           grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$ATF_CFG"
           grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$ATF_CFG"
@@ -85,6 +90,7 @@ jobs:
           echo "Validated targets: Cudy WR3000U v1 and WBR3000UAX v1 (shared hardware profile)"
           echo "Platform: MT7981B, 512 MiB DDR3, 256 MiB SPI NAND"
           echo "ATF: SP1 (2024); U-Boot: 2025; CPU ARMPLL: 1600 MHz"
+          echo "DRAM: factory DDR3-1866 (933 MHz clock); DDR3-2133 disabled"
           echo "FIP base: 0x3c0000; FIP maximum size: 0x200000"
 
       - name: Build Cudy WR3000U / WBR3000UAX FIP
@@ -92,16 +98,21 @@ jobs:
         run: |
           set -euo pipefail
           make BOARD=cudy_wr3000u-v1 VERSION=SP1 VARIANT=default \
-            BUILD_FIP=y BUILD_ATF=n BUILD_GPT=n BUILD_LOG=y
+            BUILD_FIP=y BUILD_ATF=y BUILD_GPT=n BUILD_LOG=y
 
           ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
           test -s "$ATF_BUILT_CONFIG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_BUILT_CONFIG"
+          grep -qx 'DDR3_FREQ_1866=1' "$ATF_BUILT_CONFIG"
+          if grep -qx 'DDR3_FREQ_2133=1' "$ATF_BUILT_CONFIG"; then
+            echo "Generated ATF config unexpectedly enables DDR3-2133" >&2
+            exit 1
+          fi
           grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$ATF_BUILT_CONFIG"
           grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$ATF_BUILT_CONFIG"
           grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$ATF_BUILT_CONFIG"
           grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$ATF_BUILT_CONFIG"
-          echo "Verified generated ATF configuration: ARMPLL 1600 MHz and fixed FIP geometry"
+          echo "Verified generated ATF configuration: DDR3-1866, DDR3-2133 disabled, ARMPLL 1600 MHz and fixed FIP geometry"
 
       - name: Verify and package build outputs
         shell: bash
@@ -126,10 +137,15 @@ jobs:
           ATF_BUILT_CONFIG="atf-20240117-bacca82a8/build/.config"
           test -s "$ATF_BUILT_CONFIG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$ATF_BUILT_CONFIG"
+          grep -qx 'DDR3_FREQ_1866=1' "$ATF_BUILT_CONFIG"
+          if grep -qx 'DDR3_FREQ_2133=1' "$ATF_BUILT_CONFIG"; then
+            echo "Refusing to package FIP with DDR3-2133 enabled" >&2
+            exit 1
+          fi
           cp "$ATF_BUILT_CONFIG" artifacts/ATF-build.config
           cp "atf-20240117-bacca82a8/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/ATF-board-defconfig
           cp "uboot-mtk-20250711/configs/mt7981_cudy_wr3000u-v1_defconfig" artifacts/U-Boot-board-defconfig
-          grep -E '^(MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-and-FIP-check.txt
+          grep -E '^(MT7981_ARMPLL_FREQ_|DDR3_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$ATF_BUILT_CONFIG" > artifacts/ATF-frequency-and-FIP-check.txt
 
           BL2="$(find output -maxdepth 1 -type f -name 'bl2-mt7981_cudy_wr3000u-v1_SP1*.img' -size +0c -print -quit)"
           if [ -n "$BL2" ]; then cp "$BL2" artifacts/; fi
@@ -140,11 +156,13 @@ jobs:
             echo "Targets: Cudy WR3000U v1; Cudy WBR3000UAX v1"
             echo "Shared hardware/configuration: mt7981_cudy_wr3000u-v1"
             echo "SoC: MediaTek MT7981B"
-            echo "DRAM: 512 MiB DDR3"
+            echo "DRAM: 512 MiB factory DDR3-1866 (933 MHz clock)"
+            echo "DDR3-2133: disabled"
             echo "NAND: 256 MiB SPI NAND"
             echo "ATF: SP1 (2024)"
             echo "U-Boot: 2025"
             echo "CPU ARMPLL target: 1600 MHz (verified generated ATF .config)"
+            echo "DRAM target: DDR3-1866 (verified generated ATF .config)"
             echo "FIP base: 0x3c0000"
             echo "FIP partition size: 0x200000"
             echo "FIP image size: $FIP_SIZE bytes"
