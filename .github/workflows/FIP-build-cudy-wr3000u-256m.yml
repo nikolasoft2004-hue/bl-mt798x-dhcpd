@@ -1,4 +1,4 @@
-name: Cudy WR3000U v1 256M FIP (SP1)
+name: Cudy WBR3000UAX v1 256MB FIP (SP1)
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cudy-wr3000u-v1-fip-${{ github.ref }}
+  group: cudy-wbr3000uax-v1-256m-fip-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -39,7 +39,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y $(cat depends/ubuntu-22.04)
 
-      - name: Validate Cudy WR3000U v1 SP1 build inputs
+      - name: Validate Cudy WBR3000UAX v1 256MB build inputs (shared WR3000U v1 hardware profile)
         shell: bash
         run: |
           set -euo pipefail
@@ -70,12 +70,12 @@ jobs:
           grep -Fq 'mediatek,switch = "mt7531";' "$BOARD_DTS"
           grep -Fq 'mediatek,nmbm;' "$BOARD_DTS"
 
-          echo "Validated target: Cudy WR3000U v1, MT7981B, 512 MiB DRAM, 256 MiB NAND"
+          echo "Validated product: Cudy WBR3000UAX v1 256MB"\n          echo "Hardware profile: shared with Cudy WR3000U v1 (same board/configuration)"\n          echo "Platform: MT7981B, 512 MiB DRAM, 256 MiB NAND"
           echo "ATF: SP1 (2024); U-Boot: 2025"
           echo "FIP base: 0x3c0000; FIP size: 0x200000"
           echo "NAND partition map: BL2 / U-Boot ENV / Factory / BDINFO / FIP / UBI"
 
-      - name: Build Cudy WR3000U v1 FIP
+      - name: Build Cudy WBR3000UAX v1 256MB FIP (using shared WR3000U v1 config)
         shell: bash
         run: |
           set -euo pipefail
@@ -93,7 +93,7 @@ jobs:
           set -euo pipefail
 
           FIP="$(find output -maxdepth 1 -type f -name 'fip-mt7981_cudy_wr3000u-v1_SP1*.bin' -size +0c -print -quit)"
-          test -n "$FIP" || { echo "Expected Cudy WR3000U v1 SP1 FIP was not produced" >&2; exit 1; }
+          test -n "$FIP" || { echo "Expected WBR3000UAX-compatible SP1 FIP was not produced" >&2; exit 1; }
 
           mkdir -p artifacts
           cp "$FIP" artifacts/
@@ -108,7 +108,7 @@ jobs:
           if [ -n "$LOG" ]; then cp "$LOG" artifacts/; fi
 
           {
-            echo "Board: Cudy WR3000U v1"
+            echo "Product: Cudy WBR3000UAX v1 256MB"\n            echo "Hardware profile/config: Cudy WR3000U v1 (shared clone platform)"
             echo "SoC: MediaTek MT7981B"
             echo "DRAM: 512 MiB DDR3"
             echo "NAND: 256 MiB SPI NAND"
@@ -125,10 +125,10 @@ jobs:
           (cd artifacts && sha256sum * > SHA256SUMS.txt)
           find artifacts -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
 
-      - name: Upload Cudy FIP artifacts
+      - name: Upload Cudy WBR3000UAX FIP artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Cudy-WR3000U-v1-256M-FIP-SP1
+          name: Cudy-WBR3000UAX-v1-256MB-FIP-SP1
           path: artifacts/*
           if-no-files-found: error
           retention-days: 30
