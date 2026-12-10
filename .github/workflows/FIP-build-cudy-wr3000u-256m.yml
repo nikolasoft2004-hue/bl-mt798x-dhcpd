@@ -77,7 +77,7 @@ jobs:
 
           grep -Fq "mt7981-cudy-wr3000u-v1.dtb" "$DTS_MAKEFILE"
           grep -Fq 'model = "Cudy WR3000U v1 / WBR3000UAX v1 (256 MiB NAND)";' "$BOARD_DTS"
-          grep -Fqx '\tcompatible = "cudy,wr3000u-v1", "cudy,wbr3000uax-v1-256", "mediatek,mt7981";' "$BOARD_DTS"
+          grep -Fq 'compatible = "cudy,wr3000u-v1", "cudy,wbr3000uax-v1-256", "mediatek,mt7981";' "$BOARD_DTS"
           grep -Fq 'reg = <0x40000000 0x20000000>;' "$BOARD_DTS"
           grep -Fq 'mediatek,switch = "mt7531";' "$BOARD_DTS"
           grep -Fq 'mediatek,nmbm;' "$BOARD_DTS"
