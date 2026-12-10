@@ -31,6 +31,16 @@ jobs:
           restore-keys: |
             apt-ubuntu-22.04-
 
+      # Reuse the failsafe UI minifier dependencies across fresh GitHub-hosted runners.
+      # build.sh skips npm install when both this cache and its completion marker are restored.
+      - name: Cache failsafe UI npm dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            uboot-mtk-20250711/failsafe/embedded/node_modules
+            uboot-mtk-20250711/failsafe/embedded/.npm-install-done
+          key: failsafe-npm-ubuntu-22.04-${{ hashFiles('uboot-mtk-20250711/failsafe/embedded/package.json', 'uboot-mtk-20250711/failsafe/embedded/package-lock.json') }}
+
       - name: Install repository build dependencies
         shell: bash
         run: |
