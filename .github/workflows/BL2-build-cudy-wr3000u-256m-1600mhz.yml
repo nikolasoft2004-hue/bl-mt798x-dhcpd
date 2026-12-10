@@ -57,6 +57,11 @@ jobs:
           grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$PROFILE"
           grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$PROFILE"
           grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$PROFILE"
+          grep -qx 'DDR3_FREQ_1866=1' "$PROFILE"
+          if grep -qx 'DDR3_FREQ_2133=1' "$PROFILE"; then
+            echo "DDR3-2133 must be disabled" >&2
+            exit 1
+          fi
           echo "Target: Cudy WBR3000UAX v1 / WR3000U v1, MT7981B DDR3 BGA"
           echo "CPU ARMPLL target: 1600 MHz"
           echo "FIP base: 0x3c0000; FIP size: 0x200000"
@@ -86,6 +91,11 @@ jobs:
           CONFIG="$ATF_DIR/build/.config"
           test -f "$CONFIG"
           grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$CONFIG"
+          grep -qx 'DDR3_FREQ_1866=1' "$CONFIG"
+          if grep -qx 'DDR3_FREQ_2133=1' "$CONFIG"; then
+            echo "Generated BL2 config unexpectedly enables DDR3-2133" >&2
+            exit 1
+          fi
           grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$CONFIG"
           grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$CONFIG"
           grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$CONFIG"
@@ -105,13 +115,14 @@ jobs:
           mkdir -p upload
           cp "${IMAGES[0]}" upload/Cudy-WBR3000UAX-WR3000U-v1-256MB-BL2-CPU1600.img
           cp "$CONFIG" upload/ATF-build.config
-          grep -E '^(MT7981_ARMPLL_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$CONFIG" > upload/BL2-CONFIG-CHECK.txt
+          grep -E '^(MT7981_ARMPLL_FREQ_|DDR3_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$CONFIG" > upload/BL2-CONFIG-CHECK.txt
           sha256sum upload/*.img | tee upload/SHA256SUMS.txt
           {
             echo "ATF_VERSION=$VERSION"
             echo "SOURCE_BRANCH=$GITHUB_REF_NAME"
             echo "CPU_ARMPLL_MHZ=1600"
-            echo "DRAM_PROFILE=MT7981 DDR3 BGA (unchanged)"
+            echo "DRAM_PROFILE=MT7981 DDR3 BGA, factory DDR3-1866 (933 MHz clock)"
+            echo "DDR3_FREQ_2133=disabled"
             echo "TARGETS=Cudy WR3000U v1; WBR3000UAX v1"
             echo "NAND=256 MiB SPI NAND"
             echo "FIP_BASE=0x3c0000"
