@@ -57,8 +57,214 @@ jobs:
           grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$PROFILE"
           grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$PROFILE"
           grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$PROFILE"
+          grep -qx '_DDR3_FREQ_1866=y' "$PROFILE"
           grep -qx 'DDR3_FREQ_1866=1' "$PROFILE"
-          if grep -qx 'DDR3_FREQ_2133=1' "$PROFILE"; then
+          if grep -Eq '^(_DDR3_FREQ_2133=y|DDR3_FREQ_2133=1)
+            echo "DDR3-2133 must be disabled" >&2
+            exit 1
+          fi
+          echo "Target: Cudy WBR3000UAX v1 / WR3000U v1, MT7981B DDR3 BGA"
+          echo "CPU ARMPLL target: 1600 MHz"
+          echo "FIP base: 0x3c0000; FIP size: 0x200000"
+          echo "ATF version: $VERSION"
+          echo "Source branch: $GITHUB_REF_NAME"
+
+      - name: Build WBR3000UAX-compatible BL2 at CPU 1600 MHz
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./compile_atf.sh
+          VERSION="$VERSION" CFG_SUBDIR=normal OC7981="$OC7981" ./compile_atf.sh normal/mt7981-cudy-wbr3000uax-v1-256m
+
+      - name: Verify WBR3000UAX BL2 configuration and image
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          ATF_DIR=""
+          case "$VERSION" in
+            2025) ATF_DIR="atf-20250711" ;;
+            SP1)  ATF_DIR="atf-20240117-bacca82a8" ;;
+            SP2)  ATF_DIR="atf-20260123" ;;
+            *) echo "Unsupported ATF version: $VERSION" >&2; exit 1 ;;
+          esac
+
+          CONFIG="$ATF_DIR/build/.config"
+          test -f "$CONFIG"
+          grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$CONFIG"
+          grep -qx '_DDR3_FREQ_1866=y' "$CONFIG"
+          grep -qx 'DDR3_FREQ_1866=1' "$CONFIG"
+          if grep -Eq '^(_DDR3_FREQ_2133=y|DDR3_FREQ_2133=1)
+            echo "Generated BL2 config unexpectedly enables DDR3-2133" >&2
+            exit 1
+          fi
+          grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$CONFIG"
+          grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$CONFIG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$CONFIG"
+          grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$CONFIG"
+          if grep -Eq '^MT7981_ARMPLL_FREQ_(1300|1400|1500|1700|1800)=y$' "$CONFIG"; then
+            echo "Unexpected competing MT7981 ARMPLL frequency option" >&2
+            exit 1
+          fi
+
+          mapfile -t IMAGES < <(find output_bl2 -maxdepth 1 -type f -name '*.img' -print)
+          if [ "${#IMAGES[@]}" -ne 1 ]; then
+            printf 'Expected exactly one BL2 image, found %s\n' "${#IMAGES[@]}" >&2
+            printf '%s\n' "${IMAGES[@]}" >&2
+            exit 1
+          fi
+
+          mkdir -p upload
+          cp "${IMAGES[0]}" upload/Cudy-WBR3000UAX-WR3000U-v1-256MB-BL2-CPU1600.img
+          cp "$CONFIG" upload/ATF-build.config
+          grep -E '^(MT7981_ARMPLL_FREQ_|DDR3_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$CONFIG" > upload/BL2-CONFIG-CHECK.txt
+          sha256sum upload/*.img | tee upload/SHA256SUMS.txt
+          {
+            echo "ATF_VERSION=$VERSION"
+            echo "SOURCE_BRANCH=$GITHUB_REF_NAME"
+            echo "CPU_ARMPLL_MHZ=1600"
+            echo "DRAM_PROFILE=MT7981 DDR3 BGA, factory DDR3-1866 (933 MHz clock)"
+            echo "DDR3_FREQ_1866=enabled (933 MHz clock)"
+            echo "DDR3_FREQ_2133=disabled"
+            echo "TARGETS=Cudy WR3000U v1; WBR3000UAX v1"
+            echo "NAND=256 MiB SPI NAND"
+            echo "FIP_BASE=0x3c0000"
+            echo "FIP_SIZE=0x200000"
+          } > upload/BUILD-INFO.txt
+          ls -lh upload
+
+      - name: Upload BL2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cudy-WBR3000UAX-WR3000U-v1-256MB-BL2-CPU1600-${{ inputs.ATF_VERSION }}
+          path: upload/*
+          if-no-files-found: error
+          retention-days: 30
+ "$PROFILE"; then
+            echo "DDR3-2133 must be disabled" >&2
+            exit 1
+          fi
+          echo "Target: Cudy WBR3000UAX v1 / WR3000U v1, MT7981B DDR3 BGA"
+          echo "CPU ARMPLL target: 1600 MHz"
+          echo "FIP base: 0x3c0000; FIP size: 0x200000"
+          echo "ATF version: $VERSION"
+          echo "Source branch: $GITHUB_REF_NAME"
+
+      - name: Build WBR3000UAX-compatible BL2 at CPU 1600 MHz
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./compile_atf.sh
+          VERSION="$VERSION" CFG_SUBDIR=normal OC7981="$OC7981" ./compile_atf.sh normal/mt7981-cudy-wbr3000uax-v1-256m
+
+      - name: Verify WBR3000UAX BL2 configuration and image
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          ATF_DIR=""
+          case "$VERSION" in
+            2025) ATF_DIR="atf-20250711" ;;
+            SP1)  ATF_DIR="atf-20240117-bacca82a8" ;;
+            SP2)  ATF_DIR="atf-20260123" ;;
+            *) echo "Unsupported ATF version: $VERSION" >&2; exit 1 ;;
+          esac
+
+          CONFIG="$ATF_DIR/build/.config"
+          test -f "$CONFIG"
+          grep -qx 'MT7981_ARMPLL_FREQ_1600=y' "$CONFIG"
+          grep -qx 'DDR3_FREQ_1866=1' "$CONFIG"
+          if grep -qx 'DDR3_FREQ_2133=1' "$CONFIG"; then
+            echo "Generated BL2 config unexpectedly enables DDR3-2133" >&2
+            exit 1
+          fi
+          grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$CONFIG"
+          grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$CONFIG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$CONFIG"
+          grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$CONFIG"
+          if grep -Eq '^MT7981_ARMPLL_FREQ_(1300|1400|1500|1700|1800)=y$' "$CONFIG"; then
+            echo "Unexpected competing MT7981 ARMPLL frequency option" >&2
+            exit 1
+          fi
+
+          mapfile -t IMAGES < <(find output_bl2 -maxdepth 1 -type f -name '*.img' -print)
+          if [ "${#IMAGES[@]}" -ne 1 ]; then
+            printf 'Expected exactly one BL2 image, found %s\n' "${#IMAGES[@]}" >&2
+            printf '%s\n' "${IMAGES[@]}" >&2
+            exit 1
+          fi
+
+          mkdir -p upload
+          cp "${IMAGES[0]}" upload/Cudy-WBR3000UAX-WR3000U-v1-256MB-BL2-CPU1600.img
+          cp "$CONFIG" upload/ATF-build.config
+          grep -E '^(MT7981_ARMPLL_FREQ_|DDR3_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$CONFIG" > upload/BL2-CONFIG-CHECK.txt
+          sha256sum upload/*.img | tee upload/SHA256SUMS.txt
+          {
+            echo "ATF_VERSION=$VERSION"
+            echo "SOURCE_BRANCH=$GITHUB_REF_NAME"
+            echo "CPU_ARMPLL_MHZ=1600"
+            echo "DRAM_PROFILE=MT7981 DDR3 BGA, factory DDR3-1866 (933 MHz clock)"
+            echo "DDR3_FREQ_2133=disabled"
+            echo "TARGETS=Cudy WR3000U v1; WBR3000UAX v1"
+            echo "NAND=256 MiB SPI NAND"
+            echo "FIP_BASE=0x3c0000"
+            echo "FIP_SIZE=0x200000"
+          } > upload/BUILD-INFO.txt
+          ls -lh upload
+
+      - name: Upload BL2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cudy-WBR3000UAX-WR3000U-v1-256MB-BL2-CPU1600-${{ inputs.ATF_VERSION }}
+          path: upload/*
+          if-no-files-found: error
+          retention-days: 30
+ "$CONFIG"; then
+            echo "Generated BL2 config unexpectedly enables DDR3-2133" >&2
+            exit 1
+          fi
+          grep -qx '_ENABLE_OVERRIDE_FIP_BASE=y' "$CONFIG"
+          grep -qx 'OVERRIDE_FIP_BASE=0x3c0000' "$CONFIG"
+          grep -qx '_ENABLE_OVERRIDE_FIP_SIZE=y' "$CONFIG"
+          grep -qx 'OVERRIDE_FIP_SIZE=0x200000' "$CONFIG"
+          if grep -Eq '^MT7981_ARMPLL_FREQ_(1300|1400|1500|1700|1800)=y$' "$CONFIG"; then
+            echo "Unexpected competing MT7981 ARMPLL frequency option" >&2
+            exit 1
+          fi
+
+          mapfile -t IMAGES < <(find output_bl2 -maxdepth 1 -type f -name '*.img' -print)
+          if [ "${#IMAGES[@]}" -ne 1 ]; then
+            printf 'Expected exactly one BL2 image, found %s\n' "${#IMAGES[@]}" >&2
+            printf '%s\n' "${IMAGES[@]}" >&2
+            exit 1
+          fi
+
+          mkdir -p upload
+          cp "${IMAGES[0]}" upload/Cudy-WBR3000UAX-WR3000U-v1-256MB-BL2-CPU1600.img
+          cp "$CONFIG" upload/ATF-build.config
+          grep -E '^(MT7981_ARMPLL_FREQ_|DDR3_FREQ_|_PLAT_MT7981=|_MT7981_BOARD_BGA=|_ENABLE_OVERRIDE_FIP_|OVERRIDE_FIP_)' "$CONFIG" > upload/BL2-CONFIG-CHECK.txt
+          sha256sum upload/*.img | tee upload/SHA256SUMS.txt
+          {
+            echo "ATF_VERSION=$VERSION"
+            echo "SOURCE_BRANCH=$GITHUB_REF_NAME"
+            echo "CPU_ARMPLL_MHZ=1600"
+            echo "DRAM_PROFILE=MT7981 DDR3 BGA, factory DDR3-1866 (933 MHz clock)"
+            echo "DDR3_FREQ_2133=disabled"
+            echo "TARGETS=Cudy WR3000U v1; WBR3000UAX v1"
+            echo "NAND=256 MiB SPI NAND"
+            echo "FIP_BASE=0x3c0000"
+            echo "FIP_SIZE=0x200000"
+          } > upload/BUILD-INFO.txt
+          ls -lh upload
+
+      - name: Upload BL2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cudy-WBR3000UAX-WR3000U-v1-256MB-BL2-CPU1600-${{ inputs.ATF_VERSION }}
+          path: upload/*
+          if-no-files-found: error
+          retention-days: 30
+ "$PROFILE"; then
             echo "DDR3-2133 must be disabled" >&2
             exit 1
           fi
